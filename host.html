@@ -18,7 +18,6 @@
   .big { font-family: var(--display); font-weight: 700; color: var(--red); font-size: clamp(72px, 18vw, 128px); line-height: 1; }
   .rank { list-style: none; margin: 0; padding: 0; font-size: 22px; font-weight: 800; }
   .rank li + li { font-size: 17px; font-weight: 700; color: #333; }
-  .login { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 18px; }
 </style>
 </head>
 <body>
@@ -29,11 +28,6 @@
     <h1>퀴즈 타임</h1>
   </div>
 
-  <form class="login" id="login">
-    <label class="sr" for="code">진행자 코드</label>
-    <input type="text" id="code" placeholder="진행자 코드" autocomplete="off">
-    <button type="submit">결과 불러오기</button>
-  </form>
   <div class="msg" id="msg" role="status" aria-live="polite"></div>
 
   <section class="stage" id="stage" hidden>
@@ -96,24 +90,19 @@ function reveal() {
   shown = true;
 }
 
-$('login').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const code = $('code').value.trim();
-  if (!code) return;
-  const res = await sb.rpc('mt_results', { p_code: code });
-  if (res.error) { show(res.error.message, true); return; }
+async function load() {
+  const res = await sb.rpc('mt_results');
+  if (res.error) { show('결과를 불러오지 못했어요. 새로고침해 주세요.', true); return; }
   data = res.data;
-  try { sessionStorage.setItem('st-host', code); } catch {}
   $('msg').className = 'msg';
-  $('login').hidden = true;
   $('stage').hidden = false;
-  i = 0; render();
-});
+  render();
+}
 $('reveal').addEventListener('click', reveal);
 $('prev').addEventListener('click', () => { if (i > 0) { i -= 1; render(); } });
 $('next').addEventListener('click', () => { if (i < slides.length - 1) { i += 1; render(); } });
 
-try { const saved = sessionStorage.getItem('st-host'); if (saved) { $('code').value = saved; } } catch {}
+load();
 </script>
 </body>
 </html>

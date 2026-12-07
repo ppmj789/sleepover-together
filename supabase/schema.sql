@@ -2,16 +2,15 @@
 -- sleepover-together · 영종도 수련활동 온라인 참가 동의서
 -- Supabase 대시보드 → SQL Editor → New query → 전체 붙여넣고 Run (한 번만)
 --
--- ★ 실행 전에 맨 아래 '진행자 코드'를 원하는 값으로 바꾸세요. (퀴즈 결과 공개 페이지용)
---
 -- 테이블 (다른 프로젝트와 겹치지 않게 mt_ 접두어)
 --   mt_rsvp   : 응답 (이름 기준, 같은 이름으로 다시 내면 덮어씀)
---   mt_config : 진행자 코드
+--   mt_config : (예전 진행자 코드용, 지금은 쓰지 않음)
 -- 보안
 --   두 테이블 모두 RLS를 켜고 anon 직접 접근을 막음. 브라우저는 아래 함수만 호출 가능:
 --     mt_submit   : 제출 / 덮어쓰기
 --     mt_board    : 제출한 사람 이름 목록 (답은 안 보임)
---     mt_results  : 진행자 코드가 맞을 때만 문항별 인원수 · 투표 집계 (개인 답은 안 나옴)
+--     mt_results  : 문항별 인원수 · 투표 집계 (개인 답은 안 나옴, 코드 없이 공개)
+--     mt_gifts    : 이름 + 선물 힌트 (슬라이드 선물 교환용)
 -- =====================================================================
 
 create table if not exists public.mt_rsvp (
@@ -119,26 +118,16 @@ as $$
   )
 $$;
 
--- ---------- 퀴즈 결과 (진행자용, 집계만) ----------
-create or replace function public.mt_results(p_code text)
+-- ---------- 퀴즈 결과 (진행자용, 집계만 · 코드 없이 공개) ----------
+-- p_code 는 예전 호출과의 호환용으로만 남겨 두었고, 검사하지 않습니다.
+create or replace function public.mt_results(p_code text default null)
 returns json
-language plpgsql
+language sql
 stable
 security definer
 set search_path = public
 as $$
-declare
-  v_code text;
-begin
-  select value into v_code from public.mt_config where key = 'host_code';
-  if v_code is null or v_code = '여기에-진행자-코드' then
-    raise exception '진행자 코드가 아직 설정되지 않았어요. (mt_config 테이블)';
-  end if;
-  if coalesce(p_code, '') <> v_code then
-    raise exception '진행자 코드가 맞지 않아요.';
-  end if;
-
-  return json_build_object(
+  select json_build_object(
     'total', (select count(*) from public.mt_rsvp),
     'ox', coalesce((
       select json_object_agg(key, json_build_object('o', o, 'x', x))
@@ -156,20 +145,27 @@ begin
                        group by e.key, public.mt_name_key(e.value)) t
                group by key) s
     ), '{}'::json)
-  );
-end;
+  )
+$$;
+
+-- ---------- 선물 교환 (슬라이드용: 이름 + 선물 힌트) ----------
+create or replace function public.mt_gifts()
+returns json
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(json_agg(json_build_object('name', name, 'hint', gift_hint) order by created_at), '[]'::json)
+    from public.mt_rsvp
 $$;
 
 revoke all on function public.mt_submit(text, boolean, text, jsonb, jsonb) from public;
 revoke all on function public.mt_board() from public;
 revoke all on function public.mt_results(text) from public;
+revoke all on function public.mt_gifts() from public;
 grant execute on function public.mt_submit(text, boolean, text, jsonb, jsonb) to anon, authenticated;
 grant execute on function public.mt_board() to anon, authenticated;
 grant execute on function public.mt_results(text) to anon, authenticated;
+grant execute on function public.mt_gifts() to anon, authenticated;
 grant execute on function public.mt_name_key(text) to anon, authenticated;
-
--- ---------- ★ 진행자 코드 (퀴즈 결과 페이지 host.html 에서 입력) ----------
-insert into public.mt_config (key, value)
-values ('host_code', 'unseo-8352')
-on conflict (key) do nothing;
--- 나중에 바꾸려면:  update public.mt_config set value = '새코드' where key = 'host_code';

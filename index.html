@@ -38,7 +38,9 @@
 
     <div class="items">
       <div><b>1. 일&nbsp;&nbsp;&nbsp;&nbsp;시 :</b> 2026. 12. 11.(금) 14:00 ~ 12. 12.(토) 퇴실 시까지 (전원 오후 반차)</div>
-      <div><b>2. 장&nbsp;&nbsp;&nbsp;&nbsp;소 :</b> 인천 영종 운서동 숙소 (운서역에서 도보 약 700m)</div>
+      <div class="sub">※ 선발대(선택)는 12:00 서울역 출발 → 을왕리 조개구이 → 장보기 후 숙소에서 본진과 합류합니다.</div>
+      <div><b>2. 장&nbsp;&nbsp;&nbsp;&nbsp;소 :</b> <b id="placeName">프란시스</b> · <span id="placeAddr">19 Unseo-ro 7beon-gil, Incheon 22361</span> <a id="placeMap" href="https://www.google.com/maps/search/?api=1&amp;query=19+Unseo-ro+7beon-gil+Incheon+22361" target="_blank" rel="noopener">[지도]</a></div>
+      <div class="sub">※ 운서역에서 도보 약 10분</div>
       <div><b>3. 대&nbsp;&nbsp;&nbsp;&nbsp;상 :</b> 8명 내외 (최대 10명) / <b>회비 :</b> 1인 약 10만 원 예정 (숙소비 49만 원 포함, [총무·계좌])</div>
       <div><b>4. 세부 일정</b></div>
       <div class="scroll">
@@ -47,7 +49,10 @@
             <tr><th style="width: 92px">일 자</th><th style="width: 104px">시 간</th><th>활 동 내 용</th><th style="width: 170px">비 고</th></tr>
           </thead>
           <tbody>
-            <tr><td rowspan="5" class="c">12.11.(금)</td><td class="c">14:00 ~ 16:00</td><td>퇴근 및 이동 · 숙소 입실</td><td>장보기는 준비위원회</td></tr>
+            <tr><td rowspan="8" class="c">12.11.(금)</td><td class="c">12:00 ~ 13:30</td><td><b>[선발대 · 선택]</b> 서울역 출발, 을왕리 해수욕장으로 이동</td><td>희망자만 · 언제든 합류</td></tr>
+            <tr><td class="c">13:30 ~ 15:00</td><td><b>[선발대]</b> 조개구이 중식 <a href="https://map.naver.com/p/entry/place/1320837561?placePath=%2Fmenu%2Flist" target="_blank" rel="noopener">[지도]</a></td><td>낮술 · 바닷바람</td></tr>
+            <tr><td class="c">15:00 ~ 16:00</td><td><b>[선발대]</b> 장보기</td><td>공동 장보기</td></tr>
+            <tr><td class="c">14:00 ~ 16:00</td><td>본진 퇴근 및 이동 · 숙소 입실</td><td>14:00 서울역 집결</td></tr>
             <tr><td class="c">16:00 ~ 18:00</td><td>레크레이션 및 가벼운 음주<br>① 인생 컨텐츠 ② 퀴즈 ③ 롤링페이퍼</td><td>17:30 저녁 배달 주문</td></tr>
             <tr><td class="c">18:00 ~ 20:00</td><td>저녁 식사 및 친목 시간</td><td>배달 (족발·보쌈, 치킨 등)</td></tr>
             <tr><td class="c">20:00 ~ 22:00</td><td>노래방</td><td>[노래방명] 단체실 예약</td></tr>
@@ -159,6 +164,9 @@ function el(tag, attrs = {}, text) {
 function show(text, isErr = false) { const m = $('msg'); m.textContent = text; m.className = 'msg show' + (isErr ? ' err' : ''); }
 
 // ---- 화면 구성 ----
+if (CONFIG.PLACE_NAME) $('placeName').textContent = CONFIG.PLACE_NAME;
+if (CONFIG.PLACE_ADDRESS) $('placeAddr').textContent = CONFIG.PLACE_ADDRESS;
+if (CONFIG.PLACE_MAP) $('placeMap').href = CONFIG.PLACE_MAP;
 $('giftLimitText').textContent = `${(CONFIG.GIFT_LIMIT / 10000).toLocaleString('ko-KR')}만원 미만`;
 {
   const d = deadline, wd = ['일','월','화','수','목','금','토'][d.getDay()];
