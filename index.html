@@ -22,8 +22,7 @@
     <table class="info">
       <tbody>
         <tr><th>발 행</th><td>2026. 11. 26.</td></tr>
-        <tr><th>담 당</th><td>외박 준비위원회</td></tr>
-        <tr><th>문 의</th><td>[담당자 연락처]</td></tr>
+        <tr><th>담 당</th><td>未知의 서재 운영진</td></tr>
       </tbody>
     </table>
   </div>
@@ -38,7 +37,7 @@
 
     <div class="items">
       <div><b>1. 일&nbsp;&nbsp;&nbsp;&nbsp;시 :</b> 2026. 12. 11.(금) 12:00 ~ 12. 12.(토) 12:00 퇴실 (전원 오후 반차)</div>
-      <div><b>2. 장&nbsp;&nbsp;&nbsp;&nbsp;소 :</b> <b id="placeName">프란시스</b> · <span id="placeAddr">19 Unseo-ro 7beon-gil, Incheon 22361</span> <a id="placeMap" href="https://www.google.com/maps/search/?api=1&amp;query=19+Unseo-ro+7beon-gil+Incheon+22361" target="_blank" rel="noopener">[지도]</a></div>
+      <div><b>2. 장&nbsp;&nbsp;&nbsp;&nbsp;소 :</b> <b id="placeName">프란시스</b> · <span id="placeAddr">인천광역시 영종구 운서동 3060-22 203호 (도로명: 인천광역시 영종구 운서로7번길 19)</span> <a id="placeMap" href="https://map.naver.com/p/search/%EC%9D%B8%EC%B2%9C%EA%B4%91%EC%97%AD%EC%8B%9C%20%EC%98%81%EC%A2%85%EA%B5%AC%20%EC%9A%B4%EC%84%9C%EB%A1%9C7%EB%B2%88%EA%B8%B8%2019" target="_blank" rel="noopener">[지도]</a></div>
       <div class="sub">※ 운서역에서 도보 약 10분</div>
       <div><b>3. 대&nbsp;&nbsp;&nbsp;&nbsp;상 :</b> 9명 내외 / <b>회비 :</b> 1인 약 10만 원 예정 (숙소비 49만 원 포함) · 모든 일정이 끝난 후 정산</div>
       <div><b>4. 세부 일정</b></div>
@@ -91,7 +90,7 @@
       <tbody>
         <tr>
           <th><label for="name">이 름</label><small>성 포함</small></th>
-          <td><input type="text" id="name" maxlength="20" autocomplete="name" placeholder="예) 홍길동" required></td>
+          <td><input type="text" id="name" maxlength="20" autocomplete="name" list="nameList" placeholder="예) 홍길동" required></td>
         </tr>
       </tbody>
     </table>
@@ -101,7 +100,7 @@
       <tbody id="oxBody"></tbody>
     </table>
 
-    <h2>3. 지목 투표 <span class="sub">우리 팀에서 이럴 것 같은 사람 (선택)</span></h2>
+    <h2>3. 지목 투표 <span class="sub">우리 팀에서 이럴 것 같은 사람 · 멤버 중에서 골라 주세요</span></h2>
     <table class="form">
       <tbody id="voteBody"></tbody>
     </table>
@@ -199,8 +198,9 @@ function el(tag, attrs = {}, text) {
 function show(text, isErr = false) { const m = $('msg'); m.textContent = text; m.className = 'msg show' + (isErr ? ' err' : ''); }
 
 // ---- 화면 구성 ----
+$('nameList').replaceChildren(...(CONFIG.MEMBERS || []).map((n) => el('option', { value: n })));
 if (CONFIG.PLACE_NAME) $('placeName').textContent = CONFIG.PLACE_NAME;
-if (CONFIG.PLACE_ADDRESS) $('placeAddr').textContent = CONFIG.PLACE_ADDRESS;
+if (CONFIG.PLACE_ADDRESS) $('placeAddr').textContent = CONFIG.PLACE_ROAD ? `${CONFIG.PLACE_ADDRESS} (도로명: ${CONFIG.PLACE_ROAD})` : CONFIG.PLACE_ADDRESS;
 if (CONFIG.PLACE_MAP) $('placeMap').href = CONFIG.PLACE_MAP;
 $('giftLimitText').textContent = `${(CONFIG.GIFT_LIMIT / 10000).toLocaleString('ko-KR')}만원 미만`;
 {
@@ -237,7 +237,9 @@ $('giftLimitText').textContent = `${(CONFIG.GIFT_LIMIT / 10000).toLocaleString('
   VOTES.forEach((v) => {
     const tr = el('tr');
     const th = el('th'); th.append(el('label', { for: v.id }, v.text));
-    const td = el('td'); td.append(el('input', { type: 'text', id: v.id, maxlength: '20', list: 'nameList', placeholder: '이름 (성 포함)' }));
+    const sel = el('select', { id: v.id });
+    sel.append(el('option', { value: '' }, '— 골라 주세요 —'), ...(CONFIG.MEMBERS || []).map((m) => el('option', { value: m }, m)));
+    const td = el('td'); td.append(sel);
     tr.append(th, td); body.append(tr);
   });
 }
@@ -303,7 +305,11 @@ function fill(d) {
   for (const [k, v] of Object.entries(d.ox || {})) {
     const r = document.querySelector(`input[name="${k}"][value="${v}"]`); if (r) r.checked = true;
   }
-  for (const [k, v] of Object.entries(d.votes || {})) { if ($(k)) $(k).value = v; }
+  for (const [k, v] of Object.entries(d.votes || {})) {
+    const sel = $(k); if (!sel) continue;
+    if (![...sel.options].some((o) => o.value === v)) sel.append(el('option', { value: v }, v));
+    sel.value = v;
+  }
   $('life1').value = (d.life || [])[0] || '';
   $('giftOk').checked = true;
   $('bucket').value = d.bucket || '';
@@ -341,7 +347,6 @@ async function loadBoard() {
   submittedKeys = new Set(names.map(nameKey));
   $('board').textContent = names.length ? `제출 ${data.count}명 · ${names.join(', ')}` : '아직 제출한 사람이 없어요. 1등으로 내 주세요!';
   $('board').classList.toggle('muted', !names.length);
-  $('nameList').replaceChildren(...names.map((n) => el('option', { value: n })));
 }
 
 $('rsvpForm').addEventListener('submit', async (e) => {

@@ -269,7 +269,7 @@ async function loadData(quiet) {
 // 참가자 명단 = 동의서 낸 사람 + 당일 추가한 사람 − 결석
 function everyone() {
   const seen = new Set(); const out = [];
-  for (const n of [...D.names, ...S.extra]) { const k = nameKey(n); if (k && !seen.has(k)) { seen.add(k); out.push(n); } }
+  for (const n of [...(CONFIG.MEMBERS || []), ...D.names, ...S.extra]) { const k = nameKey(n); if (k && !seen.has(k)) { seen.add(k); out.push(n); } }
   return out;
 }
 const present = () => everyone().filter((n) => !S.absent.includes(nameKey(n)));
@@ -329,14 +329,14 @@ add('open', '표지', () => h('div', { class: 'cover', style: 'display:flex;flex
   h('div', { class: 'slogan' }, '모르는 밤이 제일 재밌다 · 우리만의 1박 2일'),
   h('div', { class: 'h1' }, '未知의 외박'),
   h('div', { class: 'sub' }, '영 종 도 · 1 박 2 일'),
-  h('div', { class: 'meta' }, '2026. 12. 11.(금) ~ 12. 12.(토)', h('br'), `${CONFIG.PLACE_NAME} · ${CONFIG.PLACE_ADDRESS}`),
+  h('div', { class: 'meta' }, '2026. 12. 11.(금) ~ 12. 12.(토)', h('br'), `${CONFIG.PLACE_NAME} · ${CONFIG.PLACE_ROAD || CONFIG.PLACE_ADDRESS}`),
   h('div', { style: 'margin-top:34px' }, h('span', { class: 'stamp' }, ['外', '未', '泊', '知'].map((c) => h('span', {}, c)))),
 ));
 
 add('open', '출석 부르기', () => {
   const all = everyone();
   const grid = h('div', { class: 'roll' });
-  const inp = h('input', { type: 'text', placeholder: '이름 추가 (동의서 안 낸 사람)', maxlength: '20', style: 'width:420px' });
+  const inp = h('input', { type: 'text', placeholder: '이름 추가 (명단에 없는 사람)', maxlength: '20', style: 'width:420px' });
   const addName = () => { const v = inp.value.trim(); if (!v) return; if (!S.extra.some((n) => nameKey(n) === nameKey(v))) S.extra.push(v); save(); go(cur, true); };
   inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') addName(); });
   for (const n of all) {
@@ -347,7 +347,7 @@ add('open', '출석 부르기', () => {
     h('div', { class: 'row', style: 'justify-content:space-between;margin-bottom:22px' },
       h('div', { class: 'h2', style: 'margin:0' }, '출석을 부르겠습니다'),
       h('div', { class: 'lead' }, '출석 ', h('b', { class: 'red' }, String(present().length)), ` / ${all.length}명`)),
-    all.length ? grid : h('p', { class: 'lead muted' }, D.ok ? '아직 동의서를 낸 사람이 없어요. 아래에서 이름을 추가해 주세요.' : '응답을 불러오는 중…'),
+    all.length ? grid : h('p', { class: 'lead muted' }, '아래에서 이름을 추가해 주세요.'),
     h('div', { class: 'row', style: 'margin-top:26px' }, inp, h('button', { onclick: addName }, '추가'),
       h('span', { class: 'note' }, '이름을 누르면 출석 ↔ 결석이 바뀌어요. 여기 명단으로 뒤에서 뽑기를 해요.')),
   );
@@ -380,7 +380,8 @@ add('open', '우리 집 안내', () => h('div', { class: 'two' },
   h('div', {},
     h('div', { class: 'kicker' }, '오늘 밤 우리 집'),
     h('div', { class: 'h1', style: 'font-size:96px' }, CONFIG.PLACE_NAME),
-    h('div', { class: 'lead' }, CONFIG.PLACE_ADDRESS),
+    h('div', { class: 'lead' }, CONFIG.PLACE_ROAD || CONFIG.PLACE_ADDRESS),
+    CONFIG.PLACE_ROAD ? h('div', { class: 'note' }, `지번: ${CONFIG.PLACE_ADDRESS}`) : '',
     h('div', { class: 'note', style: 'margin-top:8px' }, '운서역에서 도보 약 10분 · 공항철도 일반열차'),
   ),
   h('div', { class: 'panel' },
