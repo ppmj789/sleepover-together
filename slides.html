@@ -307,7 +307,7 @@ const SECTIONS = [
   { id: 'p3', label: '3교시 롤링페이퍼', full: '3교시 · 롤링페이퍼' },
   { id: 'meal', label: '급식 · 선물 교환', full: '급식 시간 · 저녁 · 선물 교환' },
   { id: 'after', label: '방과후 노래방', full: '방과후 활동 · 노래방' },
-  { id: 'night', label: '야간 자율 월남뽕', full: '야간 자율 · 월남뽕' },
+  { id: 'night', label: '야간 자율 카드 게임', full: '야간 자율 · 인비트윈 카드 게임' },
   { id: 'end', label: '종례', full: '종례' },
 ];
 const SCHED = [
@@ -317,7 +317,7 @@ const SCHED = [
   ['', '16:00 ~ 18:00', '1교시 인생 컨텐츠 · 2교시 퀴즈 · 3교시 롤링페이퍼', 'p1', [16, 0], [18, 0]],
   ['', '18:00 ~ 20:00', '급식 시간 (저녁 · 선물 교환)', 'meal', [18, 0], [20, 0]],
   ['', '20:00 ~ 22:00', '방과후 활동 · 노래방', 'after', [20, 0], [22, 0]],
-  ['', '22:00 ~', '야간 자율 · 월남뽕', 'night', [22, 0], [31, 0]],
+  ['', '22:00 ~', '야간 자율 · 카드 게임 (인비트윈)', 'night', [22, 0], [31, 0]],
   ['12.12.(토)', '~ 12:00', '기상 · 숙소 정리 · 12:00 퇴실 · 해장 후 귀가', 'end', [31, 0], [36, 0]],
 ];
 
@@ -635,10 +635,10 @@ add('after', '노래 순서', () => {
 });
 
 // ===== 야간 자율 =====
-divider('night', '야 간 자 율', '월 남 뽕', '22:00 ~', '야식 배달 · 트럼프 카드 준비');
-add('night', '월남뽕 규칙', () => h('div', { class: 'two' },
+divider('night', '야 간 자 율', '인 비 트 윈', '22:00 ~ · In-Between Card Game', '야식과 함께, 트럼프 카드 한 판');
+add('night', '인비트윈 규칙', () => h('div', { class: 'two' },
   h('div', {},
-    h('div', { class: 'h2' }, '월남뽕 (기본 규칙)'),
+    h('div', { class: 'h2' }, '인비트윈 (In-Between) 기본 규칙'),
     h('ul', { class: 'points', style: 'font-size:28px' },
       h('li', {}, '카드 2장을 펼쳐 놓아요'),
       h('li', {}, '세 번째 카드가 ', h('b', {}, '두 장 사이'), '에 들어갈지 걸어요'),
@@ -653,7 +653,7 @@ const SUITS = ['♠', '♥', '♦', '♣'], RANKS = ['A', '2', '3', '4', '5', '6
 let deck = [], hand = [];
 const newDeck = () => { deck = shuffle(SUITS.flatMap((s) => RANKS.map((r, i) => ({ s, r, v: i + 1 })))); };
 const cardEl = (c, extra = '') => c ? h('div', { class: `card ${extra}` + (c.s === '♥' || c.s === '♦' ? ' redsuit' : '') }, h('div', {}, `${c.r}${c.s}`), h('div', { class: 'mid' }, c.s), h('div', { class: 'bot' }, `${c.r}${c.s}`)) : h('div', { class: `card back ${extra}` });
-add('night', '월남뽕 딜러', () => {
+add('night', '인비트윈 딜러', () => {
   if (deck.length < 3) newDeck();
   const area = h('div', { class: 'cards' });
   const verdict = h('div', { class: 'verdict' });
