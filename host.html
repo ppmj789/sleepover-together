@@ -12,7 +12,7 @@
   .stage { text-align: center; padding: 28px 8px 8px; }
   .kind { font-size: 14px; letter-spacing: .2em; }
   .counter { font-size: 13px; color: var(--muted); margin-top: 2px; }
-  .question { font-family: var(--serif); font-weight: 700; font-size: clamp(24px, 5vw, 38px); line-height: 1.35; margin: 18px 0 8px; text-wrap: balance; }
+  .question { font-family: var(--serif); font-weight: 700; font-size: clamp(24px, 5vw, 38px); line-height: 1.35; margin: 18px 0 8px; text-wrap: balance; word-break: keep-all; }
   .ask { font-size: 18px; }
   .answer { margin-top: 22px; min-height: 140px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
   .big { font-family: var(--display); font-weight: 700; color: var(--red); font-size: clamp(72px, 18vw, 128px); line-height: 1; }
@@ -47,7 +47,7 @@
 
 <script type="module">
 import { CONFIG } from './config.js';
-import { OX, VOTES } from './questions.js';
+import { OX, VOTES, qText, marks } from './questions.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
 const $ = (id) => document.getElementById(id);
@@ -60,10 +60,10 @@ function show(text, isErr = false) { const m = $('msg'); m.textContent = text; m
 function render() {
   const s = slides[i];
   shown = false;
-  $('kind').textContent = s.type === 'ox' ? '우리 팀은 몇 명이?' : '지목 투표';
+  $('kind').textContent = s.type === 'vote' ? '지목 투표' : s.kind === 'ab' ? '밸런스 게임 · 둘 중 하나' : '해 본 적 있다';
   $('counter').textContent = `${i + 1} / ${slides.length} · 응답 ${data.total}명`;
-  $('question').textContent = s.text;
-  $('ask').textContent = s.type === 'ox' ? `${data.total}명 중에 O라고 답한 사람은 몇 명일까요?` : '1등은 누구일까요?';
+  $('question').textContent = s.type === 'vote' ? s.text : qText(s);
+  $('ask').textContent = s.type === 'vote' ? '1등은 누구일까요?' : s.kind === 'ab' ? `${data.total}명 중에 A를 고른 사람은 몇 명일까요?` : `${data.total}명 중에 O라고 답한 사람은 몇 명일까요?`;
   $('answer').replaceChildren();
   $('reveal').disabled = false;
   $('prev').disabled = i === 0;
@@ -76,8 +76,8 @@ function reveal() {
   box.replaceChildren();
   if (s.type === 'ox') {
     const r = data.ox[s.id] || { o: 0, x: 0 };
-    const big = document.createElement('div'); big.className = 'big'; big.textContent = `${r.o}명`;
-    const sub = document.createElement('div'); sub.textContent = `O ${r.o} · X ${r.x}`;
+    const big = document.createElement('div'); big.className = 'big'; big.textContent = `${marks(s)[0]} ${r.o}명`;
+    const sub = document.createElement('div'); sub.textContent = `${marks(s)[0]} ${r.o} · ${marks(s)[1]} ${r.x}`;
     box.append(big, sub);
   } else {
     const list = (data.votes[s.id] || []).slice(0, 3);

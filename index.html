@@ -96,7 +96,7 @@
       </tbody>
     </table>
 
-    <h2>2. 우리 팀은 몇 명이? <span class="sub">O / X 로 답해 주세요</span></h2>
+    <h2>2. 밸런스 게임 · 해 본 적 있다 <span class="sub">당일 “우리 팀에서 몇 명?”으로 맞혀요</span></h2>
     <table class="ox">
       <tbody id="oxBody"></tbody>
     </table>
@@ -157,7 +157,7 @@
 
 <script type="module">
 import { CONFIG } from './config.js';
-import { OX, VOTES } from './questions.js';
+import { OX, VOTES, marks } from './questions.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
 const $ = (id) => document.getElementById(id);
@@ -200,12 +200,16 @@ $('giftLimitText').textContent = `${(CONFIG.GIFT_LIMIT / 10000).toLocaleString('
   for (const q of OX) {
     if (q.group !== group) {
       group = q.group;
-      const tr = el('tr', { class: 'grp' }); tr.append(el('td', { colspan: '3' }, group)); body.append(tr);
+      const tr = el('tr', { class: 'grp' }); tr.append(el('td', { colspan: '3' }, q.kind === 'ab' ? `${group} — 둘 중 하나를 골라 주세요` : `${group} — O / X`)); body.append(tr);
     }
     n += 1;
     const tr = el('tr', { 'data-q': q.id });
-    tr.append(el('td', { class: 'q', id: `lbl-${q.id}` }, `${n}. ${q.text}`));
-    for (const [val, mark] of [['true', 'O'], ['false', 'X']]) {
+    const tdQ = el('td', { class: 'q', id: `lbl-${q.id}` });
+    if (q.kind === 'ab') tdQ.append(`${n}. `, el('b', {}, 'A '), q.a, el('br'), el('span', { class: 'abpad' }), el('b', {}, 'B '), q.b);
+    else tdQ.textContent = `${n}. ${q.text}`;
+    tr.append(tdQ);
+    const [m1, m2] = marks(q);
+    for (const [val, mark] of [['true', m1], ['false', m2]]) {
       const td = el('td', { class: 'c' });
       const lab = el('label', { class: 'box' });
       const inp = el('input', { type: 'radio', name: q.id, value: val, 'aria-label': `${n}번 ${mark}` });
@@ -325,7 +329,7 @@ $('rsvpForm').addEventListener('submit', async (e) => {
     tr.classList.toggle('missing', !picked);
     if (picked) ox[q] = picked.value === 'true'; else missing.push(q);
   });
-  if (missing.length) { show(`O/X 에 답하지 않은 문항이 ${missing.length}개 있어요. (빨간 글씨)`, true); document.querySelector('#oxBody tr.missing')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  if (missing.length) { show(`2번에서 답하지 않은 문항이 ${missing.length}개 있어요. (빨간 글씨)`, true); document.querySelector('#oxBody tr.missing')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   if (!$('giftOk').checked) { show('선물 준비 약속에 체크해 주세요.', true); $('giftOk').focus(); return; }
 
   const votes = {};
