@@ -87,3 +87,11 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .seal .head { font-weight: 700; font-size: 23px; letter-spacing: .22em; margin-top: 2px; }
 .stamp { width: 56px; height: 56px; border: 2.5px solid var(--red); color: var(--red); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; justify-items: center; font-weight: 700; font-size: 16px; line-height: 1; padding: 3px; margin-left: -22px; opacity: .85; transform: rotate(-4deg); flex: none; }
 .titlebox.form-title { margin-top: 6px; }
+
+/* ---------- 사진 · 수정 링크 ---------- */
+input[type=file] { font: inherit; max-width: 100%; }
+.photo-preview { display: flex; align-items: flex-end; gap: 10px; margin-top: 8px; }
+.photo-preview img { width: 140px; height: 140px; object-fit: cover; border: 1px solid var(--line); }
+.editlink { margin-top: 12px; padding: 10px 12px; border: 2px dashed var(--ink); background: var(--soft); }
+.editlink .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 6px; }
+.editlink input { min-height: 40px; font-size: 13px; }

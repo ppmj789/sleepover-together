@@ -167,6 +167,16 @@ button.chip { font-weight: 400; }
 .card.third { border-color: var(--red); box-shadow: 4px 4px 0 var(--red); }
 .verdict { font-size: 56px; font-weight: 700; text-align: center; min-height: 70px; margin-top: 18px; }
 
+.photo { display: grid; grid-template-columns: 1fr 1fr; gap: 50px; align-items: center; height: 100%; }
+.photo .frame-img { height: 600px; display: flex; align-items: center; justify-content: center; border: 2px solid var(--ink); background: #fff; padding: 10px; box-shadow: 8px 8px 0 var(--soft); }
+.photo .frame-img img { max-width: 100%; max-height: 100%; object-fit: contain; filter: sepia(.15); }
+.life { list-style: none; margin: 10px 0 0; padding: 0; font-size: 34px; line-height: 1.55; }
+.life li::before { content: '♪ '; color: var(--red); }
+.tally { width: 100%; border-collapse: collapse; font-size: 25px; }
+.tally td { border-bottom: 2px dotted var(--ink); padding: 10px 8px; }
+.tally td.n { font-weight: 700; font-size: 30px; }
+.tally td.cnt { text-align: center; font-size: 40px; font-weight: 700; color: var(--red); width: 90px; }
+.tally button { font-size: 20px; padding: 6px 14px; }
 .two { display: grid; grid-template-columns: 1.1fr .9fr; gap: 50px; align-items: center; }
 .panel { border: 2px solid var(--ink); padding: 22px 28px; background: #fff; }
 .panel h3 { margin: 0 0 10px; font-size: 26px; letter-spacing: .12em; }
@@ -233,17 +243,18 @@ function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add(
 
 // ---------- 진행 기록 (이 기기 브라우저에만 저장) ----------
 const STORE = 'sleepover-together:slides';
-const blank = () => ({ absent: [], extra: [], spoken: [], scores: {}, rolling: null, round: 1, karaoke: null, gifts: null, giftIdx: 0, giftShown: false });
+const blank = () => ({ absent: [], extra: [], spoken: [], volunteers: [], optout: [], speaker: null, scores: {}, rolling: null, round: 1, karaoke: null, gifts: null, giftIdx: 0, giftShown: false, photoOrder: null, photoIdx: 0, photoShown: false, hangover: {} });
 let S = blank();
 try { S = { ...blank(), ...(JSON.parse(localStorage.getItem(STORE) || 'null') || {}) }; } catch {}
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch {} };
 
 // ---------- Supabase 데이터 ----------
-let D = { names: [], results: null, gifts: [], ok: false };
+let D = { names: [], results: null, gifts: [], life: [], photos: [], ok: false };
+const photoUrl = (path) => `${CONFIG.SUPABASE_URL}/storage/v1/object/public/mt-photos/${path}`;
 async function loadData(quiet) {
-  const [b, r, g] = await Promise.all([sb.rpc('mt_board'), sb.rpc('mt_results'), sb.rpc('mt_gifts')]);
+  const [b, r, g, l, ph] = await Promise.all([sb.rpc('mt_board'), sb.rpc('mt_results'), sb.rpc('mt_gifts'), sb.rpc('mt_life'), sb.rpc('mt_photos')]);
   if (b.error || r.error) { if (!quiet) toast('응답을 불러오지 못했어요. 와이파이를 확인해 주세요.'); return; }
-  D = { names: b.data.names || [], results: r.data, gifts: g.error ? [] : (g.data || []), ok: true };
+  D = { names: b.data.names || [], results: r.data, gifts: g.error ? [] : (g.data || []), life: l.error ? [] : (l.data || []), photos: ph.error ? [] : (ph.data || []), ok: true };
   if (!quiet) toast(`응답 ${D.results.total}명 불러옴`);
   go(cur, true);
 }
@@ -286,21 +297,20 @@ const SECTIONS = [
   { id: 'p1', label: '1교시 인생 컨텐츠', full: '1교시 · 인생 컨텐츠' },
   { id: 'p2', label: '2교시 퀴즈', full: '2교시 · 퀴즈' },
   { id: 'p3', label: '3교시 롤링페이퍼', full: '3교시 · 롤링페이퍼' },
-  { id: 'meal', label: '급식 시간', full: '급식 시간 · 저녁' },
+  { id: 'meal', label: '급식 · 선물 교환', full: '급식 시간 · 저녁 · 선물 교환' },
   { id: 'after', label: '방과후 노래방', full: '방과후 활동 · 노래방' },
-  { id: 'night', label: '야간 자율', full: '야간 자율 · 2차' },
+  { id: 'night', label: '야간 자율 월남뽕', full: '야간 자율 · 월남뽕' },
   { id: 'end', label: '종례', full: '종례' },
 ];
 const SCHED = [
-  ['12.11.(금)', '12:00 ~ 13:30', '[선발대] 서울역 출발 → 을왕리 해수욕장', 'open', [12, 0], [13, 30]],
-  ['', '13:30 ~ 15:00', '[선발대] 조개구이 중식', 'open', [13, 30], [15, 0]],
-  ['', '15:00 ~ 16:00', '[선발대] 장보기', 'open', [15, 0], [16, 0]],
-  ['', '14:00 ~ 16:00', '본진 퇴근 및 이동 · 숙소 입실', 'open', [14, 0], [16, 0]],
+  ['12.11.(금)', '12:00 ~ 13:30', '서울역 출발 → 을왕리 해수욕장', 'open', [12, 0], [13, 30]],
+  ['', '13:30 ~ 15:00', '조개구이 중식', 'open', [13, 30], [15, 0]],
+  ['', '15:00 ~ 16:00', '장보기 · 숙소 입실', 'open', [15, 0], [16, 0]],
   ['', '16:00 ~ 18:00', '1교시 인생 컨텐츠 · 2교시 퀴즈 · 3교시 롤링페이퍼', 'p1', [16, 0], [18, 0]],
-  ['', '18:00 ~ 20:00', '급식 시간 (저녁 · 친목)', 'meal', [18, 0], [20, 0]],
+  ['', '18:00 ~ 20:00', '급식 시간 (저녁 · 선물 교환)', 'meal', [18, 0], [20, 0]],
   ['', '20:00 ~ 22:00', '방과후 활동 · 노래방', 'after', [20, 0], [22, 0]],
-  ['', '22:00 ~', '야간 자율 · 2차 · 선물 교환 · 월남뽕', 'night', [22, 0], [29, 0]],
-  ['12.12.(토)', '오 전', '기상 · 숙소 정리 · 퇴실 · 해장 후 귀가', 'end', null, null],
+  ['', '22:00 ~', '야간 자율 · 월남뽕', 'night', [22, 0], [31, 0]],
+  ['12.12.(토)', '~ 12:00', '기상 · 숙소 정리 · 12:00 퇴실 · 해장 후 귀가', 'end', [31, 0], [36, 0]],
 ];
 
 const slides = [];
@@ -340,7 +350,7 @@ add('open', '오늘의 시간표', () => {
   const tb = h('tbody');
   SCHED.forEach(([d, t, what, sec, s, e], i) => {
     let on = false;
-    if (s) {
+    if (s && e) {
       const base = new Date('2026-12-11T00:00:00+09:00');
       const a = new Date(base.getTime() + (s[0] * 60 + s[1]) * 60000), b = new Date(base.getTime() + (e[0] * 60 + e[1]) * 60000);
       on = now >= a && now < b;
@@ -354,7 +364,7 @@ add('open', '오늘의 시간표', () => {
   return h('div', {},
     h('div', { class: 'titlebox', style: 'margin-bottom:22px' }, '未知의 외박 시간표'),
     h('table', { class: 'grid tight' }, h('thead', {}, h('tr', {}, h('th', { style: 'width:190px' }, '일 자'), h('th', { style: 'width:250px' }, '시 간'), h('th', {}, '활 동'))), tb),
-    h('p', { class: 'note', style: 'margin-top:12px' }, '선발대는 희망자만 · 17:30 저녁 배달 주문 · 노래방은 단체실'),
+    h('p', { class: 'note', style: 'margin-top:12px' }, '17:30 저녁 배달 주문 · 노래방은 단체실 · 체크아웃 12:00'),
   );
 });
 
@@ -368,9 +378,9 @@ add('open', '우리 집 안내', () => h('div', { class: 'two' },
   h('div', { class: 'panel' },
     h('h3', {}, '알 림 장'),
     h('ul', { class: 'points', style: 'font-size:26px' },
-      h('li', {}, '회비 1인 약 10만 원 (숙소비 포함)'),
-      h('li', {}, '공동 준비물은 준비위원회가 챙겼어요'),
-      h('li', {}, '선물은 2차 때까지 숨겨 두기'),
+      h('li', {}, '회비 1인 약 10만 원 · 끝나고 정산'),
+      h('li', {}, '선물은 저녁 먹을 때까지 숨겨 두기'),
+      h('li', {}, '체크아웃은 내일 12:00'),
       h('li', {}, '이웃집을 위해 밤에는 목소리 한 칸 낮추기'),
     ),
   ),
@@ -380,44 +390,62 @@ add('open', '우리 집 안내', () => h('div', { class: 'two' },
 const divider = (sec, period, title, time, line) => add(sec, period, () => h('div', { class: 'divider', style: 'display:flex;flex-direction:column' },
   h('div', { class: 'period' }, period), h('div', { class: 'h1' }, title), h('div', { class: 'time' }, time), line ? h('div', { class: 'lead', style: 'margin-top:26px' }, line) : ''));
 
-divider('p1', '1 교 시', '인생 컨텐츠', '16:00 ~', '내 인생을 바꾼 딱 하나를 소개합니다');
+divider('p1', '1 교 시', '인생 컨텐츠', '16:00 ~', '하고 싶은 사람만 · 영화 · 음악 · 책 뭐든');
 add('p1', '인생 컨텐츠 방법', () => h('div', { class: 'two' },
   h('div', {},
     h('div', { class: 'h2' }, '이렇게 해요'),
     h('ul', { class: 'points' },
-      h('li', {}, '영화 · 책 · 노래 · 음식 · 장소 · 사람… 뭐든 OK'),
-      h('li', {}, '“왜 인생 컨텐츠인지” 한 가지 이야기'),
-      h('li', {}, '1인 ', h('b', { class: 'red' }, '3분'), ' · 끝나면 질문 1개씩'),
-      h('li', {}, '발표 순서는 다음 장에서 뽑기로!'),
+      h('li', {}, '내 인생 컨텐츠 ', h('b', { class: 'red' }, '3개'), ' — 영화 · 음악 · 책 · 뭐든'),
+      h('li', {}, '“왜 이게 내 인생 컨텐츠인지” 짧게'),
+      h('li', {}, '1인 ', h('b', { class: 'red' }, '3분'), ' · 듣는 사람은 질문 하나씩'),
+      h('li', {}, '하고 싶은 사람만! 운영진은 부끄러움을 감수합니다'),
     )),
-  h('div', { class: 'panel center' }, h('h3', {}, '진 행 자 시 범'), h('div', { class: 'lead' }, '진행자가 먼저 하나 소개하고 시작해요')),
+  h('div', { class: 'panel center' }, h('h3', {}, '발 표 신 청'),
+    h('div', { class: 'lead' }, D.ok ? h('span', {}, '동의서에 적은 사람 ', h('b', { class: 'red', style: 'font-size:56px' }, String((D.life || []).length)), '명') : '불러오는 중…'),
+    h('div', { class: 'note', style: 'margin-top:8px' }, '지금 손 든 사람도 다음 장에서 추가할 수 있어요')),
 ));
 add('p1', '발표자 뽑기', () => {
-  const pool = () => present().filter((n) => !S.spoken.includes(nameKey(n)));
-  const shown = h('div', { class: 'draw' }, pool().length ? '?' : '모두 발표 완료!');
+  const lifeOf = Object.fromEntries((D.life || []).map((l) => [nameKey(l.name), l.items || []]));
+  const ppl = present();
+  const isIn = (n) => { const k = nameKey(n); if (S.optout.includes(k)) return false; return (lifeOf[k] || []).length > 0 || S.volunteers.includes(k); };
+  const pool = () => ppl.filter((n) => isIn(n) && !S.spoken.includes(nameKey(n)));
+  const shown = h('div', { class: 'draw', style: 'font-size:110px;min-height:130px' }, S.speaker || (pool().length ? '?' : '발표할 사람을 아래에서 골라 주세요'));
+  if (!S.speaker && !pool().length) shown.style.fontSize = '40px';
+  const items = h('ol', { class: 'life', style: 'min-height:160px' });
+  const paintItems = (name) => items.replaceChildren(...(lifeOf[nameKey(name)] || []).map((t) => h('li', {}, t)));
+  if (S.speaker) { shown.className = 'draw landed'; paintItems(S.speaker); }
   const tm = timer(180, '발표');
   const drawBtn = h('button', { class: 'primary', onclick: () => {
-    const p = pool(); if (!p.length) return;
-    const winner = pick(p); drawBtn.disabled = true; tm.reset();
-    shown.className = 'draw spin'; let k = 0;
-    const iv = setInterval(() => { shown.textContent = pick(p); if (++k > 16) { clearInterval(iv); shown.textContent = winner; shown.className = 'draw landed'; S.spoken.push(nameKey(winner)); save(); drawBtn.disabled = false; renderChips(); } }, 70);
+    const p = pool(); if (!p.length) { toast('남은 발표자가 없어요'); return; }
+    const winner = pick(p); drawBtn.disabled = true; tm.reset(); items.replaceChildren();
+    shown.className = 'draw spin'; shown.style.fontSize = '110px'; let k = 0;
+    const iv = setInterval(() => { shown.textContent = pick(p); if (++k > 16) { clearInterval(iv); shown.textContent = winner; shown.className = 'draw landed'; S.speaker = winner; S.spoken.push(nameKey(winner)); save(); paintItems(winner); drawBtn.disabled = false; renderChips(); } }, 70);
   } }, '발표자 뽑기');
   const chips = h('div', { class: 'chips' });
-  const renderChips = () => chips.replaceChildren(...present().map((n) => h('span', { class: 'chip' + (S.spoken.includes(nameKey(n)) ? ' done' : '') }, n)));
+  const renderChips = () => chips.replaceChildren(...ppl.map((n) => {
+    const k = nameKey(n), on = isIn(n), done = S.spoken.includes(k);
+    return h('button', { class: 'chip' + (done ? ' done' : on ? ' mark' : ''), title: on ? '빼기' : '넣기', onclick: () => {
+      if ((lifeOf[k] || []).length) S.optout = on ? [...S.optout, k] : S.optout.filter((x) => x !== k);
+      else S.volunteers = on ? S.volunteers.filter((x) => x !== k) : [...S.volunteers, k];
+      save(); renderChips();
+    } }, n);
+  }));
   renderChips();
   return h('div', { class: 'center' },
-    h('div', { class: 'kicker' }, '다음 발표자는…'), shown,
-    h('div', { class: 'row c', style: 'margin:18px 0 28px' }, drawBtn, tm.el, h('button', { onclick: () => { S.spoken = []; save(); go(cur, true); } }, '다시 처음부터')),
+    h('div', { class: 'kicker' }, '오늘의 인생 컨텐츠'), shown, h('div', { style: 'display:flex;justify-content:center' }, items),
+    h('div', { class: 'row c', style: 'margin:6px 0 18px' }, drawBtn, tm.el, h('button', { onclick: () => { S.spoken = []; S.speaker = null; save(); go(cur, true); } }, '처음부터')),
+    h('div', { class: 'note', style: 'margin-bottom:8px' }, '검은 칸 = 발표할 사람 (눌러서 넣고 빼기) · 줄 그은 칸 = 발표 끝'),
     chips);
 });
 
 // ===== 2교시 퀴즈 =====
-divider('p2', '2 교 시', '퀴 즈', '동의서에 답한 그대로!', '우리 팀은 몇 명이? · 지목 투표');
+divider('p2', '2 교 시', '퀴 즈', '동의서에 답한 그대로!', '우리 팀은 몇 명이? · 지목 투표 · 이 아이는 누구?');
 add('p2', '퀴즈 규칙', () => h('div', {},
   h('div', { class: 'h2' }, '채점 기준'),
   h('ul', { class: 'points' },
     h('li', {}, h('b', {}, 'O/X 8문항'), ' — “O라고 답한 사람은 몇 명?” 가장 가깝게 맞힌 사람 1점'),
     h('li', {}, h('b', {}, '지목 투표 4문항'), ' — 1위를 맞힌 사람 1점'),
+    h('li', {}, h('b', {}, '어린 시절 사진'), ' — 이 아이는 누구? 먼저 맞힌 사람 1점'),
     h('li', {}, '개인 답은 공개되지 않아요. 인원수와 순위만!'),
     h('li', {}, '정답 공개 후 맞힌 사람 이름을 눌러 점수를 줘요'),
   ),
@@ -454,6 +482,33 @@ QS.forEach((q, qi) => add('p2', `${qi + 1}. ${q.text}`, () => {
     ans,
     h('div', { class: 'qfoot' }, h('div', { class: 'who' }, h('div', { class: 'lbl' }, '맞힌 사람 (눌러서 1점)'), who), revealBtn));
 }));
+add('p2', '이 아이는 누구?', () => {
+  const list = D.photos || [];
+  if (!list.length) return h('div', { class: 'center' }, h('div', { class: 'h2' }, '이 아이는 누구?'), h('p', { class: 'lead muted' }, D.ok ? '아직 올라온 어린 시절 사진이 없어요. 건너뛰어도 돼요!' : '불러오는 중…'));
+  const paths = list.map((x) => x.path);
+  if (!S.photoOrder || S.photoOrder.length !== paths.length || !S.photoOrder.every((p) => paths.includes(p))) { S.photoOrder = shuffle(paths); S.photoIdx = 0; S.photoShown = false; save(); }
+  const path = S.photoOrder[S.photoIdx];
+  const who = list.find((x) => x.path === path)?.name || '';
+  const qid = `ph:${path}`;
+  const step = (d) => { S.photoIdx = Math.min(Math.max(S.photoIdx + d, 0), S.photoOrder.length - 1); S.photoShown = false; save(); go(cur, true); };
+  const chipsEl = h('div', { class: 'chips', style: 'justify-content:flex-start' });
+  const renderWho = () => chipsEl.replaceChildren(...present().map((n) => {
+    const k = nameKey(n), on = (S.scores[qid] || []).includes(k);
+    return h('button', { class: 'chip' + (on ? ' mark' : ''), style: 'font-size:18px;padding:4px 12px', onclick: () => { const a = S.scores[qid] || []; S.scores[qid] = on ? a.filter((x) => x !== k) : [...a, k]; save(); renderWho(); } }, n);
+  }));
+  renderWho();
+  return h('div', { class: 'photo' },
+    h('div', { class: 'frame-img' }, h('img', { src: photoUrl(path), alt: '어린 시절 사진' })),
+    h('div', {},
+      h('div', { class: 'kicker' }, `사진 ${S.photoIdx + 1} / ${S.photoOrder.length}`),
+      h('div', { class: 'h1', style: 'font-size:84px' }, '이 아이는 누구?'),
+      h('div', { class: 'draw' + (S.photoShown ? ' landed' : ''), style: 'font-size:100px;min-height:130px;justify-content:flex-start' }, S.photoShown ? who : '?'),
+      h('div', { class: 'row', style: 'margin:14px 0 22px' },
+        h('button', { onclick: () => step(-1), disabled: S.photoIdx === 0 }, '이전'),
+        h('button', { class: 'primary', onclick: () => { S.photoShown = true; save(); go(cur, true); }, disabled: S.photoShown }, '정답 공개'),
+        h('button', { onclick: () => step(1), disabled: S.photoIdx >= S.photoOrder.length - 1 }, '다음 사진')),
+      h('div', { class: 'note', style: 'margin-bottom:6px' }, '맞힌 사람 (눌러서 1점)'), chipsEl));
+});
 add('p2', '퀴즈 왕', () => {
   const tally = present().map((n) => ({ n, s: Object.values(S.scores).filter((a) => a.includes(nameKey(n))).length })).sort((a, b) => b.s - a.s || a.n.localeCompare(b.n, 'ko'));
   const best = tally.length ? tally[0].s : 0;
@@ -489,7 +544,7 @@ add('p3', '롤링페이퍼 진행', () => {
 });
 
 // ===== 급식 시간 =====
-divider('meal', '급 식 시 간', '저녁 · 친목', '18:00 ~ 20:00', '17:30에 배달 주문 완료!');
+divider('meal', '급 식 시 간', '저녁 · 선물 교환', '18:00 ~ 20:00', '먹으면서 선물 까 봅시다');
 const TOASTS = [
   ['위하여!', '선창 “未知의 외박을” → 다 같이 “위하여!”'],
   ['당나귀', '당신과 나의 귀한 만남을 위하여'],
@@ -512,26 +567,7 @@ add('meal', '건배사 뽑기', () => {
     h('div', { class: 'row c', style: 'margin-top:28px' }, h('button', { class: 'primary', onclick: go2 }, '건배 제의할 사람 뽑기')));
 });
 
-// ===== 방과후 노래방 =====
-divider('after', '방 과 후 활 동', '노 래 방', '20:00 ~ 22:00', '단체실 예약 완료 · 마이크는 나눠 쓰기');
-add('after', '노래 순서', () => {
-  const ppl = present();
-  const top = D.results && (D.results.votes.v3 || [])[0];
-  const opener = top && ppl.find((n) => nameKey(n) === nameKey(top.name));
-  const make = () => { let o = shuffle(ppl.map(nameKey)); if (opener) o = [nameKey(opener), ...o.filter((k) => k !== nameKey(opener))]; S.karaoke = o; save(); go(cur, true); };
-  const byKey = Object.fromEntries(ppl.map((n) => [nameKey(n), n]));
-  const order = (S.karaoke || []).filter((k) => byKey[k]);
-  return h('div', { class: 'center' },
-    opener ? h('div', {}, h('div', { class: 'kicker' }, `“${VOTES.find((v) => v.id === 'v3')?.text || '마이크 안 놓을 사람'}” 1위`), h('div', { class: 'h1', style: 'color:var(--red)' }, `첫 곡은 ${opener}님!`))
-           : h('div', { class: 'h2' }, '노래 순서를 뽑아요'),
-    order.length ? h('div', { class: 'order', style: 'margin-top:26px' }, order.map((k, i) => h('span', { class: 'n' + (i === 0 ? ' cur' : '') }, `${i + 1}. ${byKey[k]}`))) : '',
-    h('div', { class: 'row c', style: 'margin-top:34px' }, h('button', { class: 'primary', onclick: make }, order.length ? '순서 다시 뽑기' : '순서 뽑기')),
-  );
-});
-
-// ===== 야간 자율 =====
-divider('night', '야 간 자 율', '2차 · 선물 교환 · 월남뽕', '22:00 ~', '야식 배달 · 트럼프 카드 준비');
-add('night', '선물 교환', () => {
+add('meal', '선물 교환', () => {
   const ppl = present();
   const hintOf = Object.fromEntries((D.gifts || []).map((g) => [nameKey(g.name), g.hint]));
   const byKey = Object.fromEntries(ppl.map((n) => [nameKey(n), n]));
@@ -563,6 +599,25 @@ add('night', '선물 교환', () => {
       h('button', { onclick: draw }, '짝 다시 뽑기')),
   );
 });
+// ===== 방과후 노래방 =====
+divider('after', '방 과 후 활 동', '노 래 방', '20:00 ~ 22:00', '단체실 예약 완료 · 마이크는 나눠 쓰기');
+add('after', '노래 순서', () => {
+  const ppl = present();
+  const top = D.results && (D.results.votes.v3 || [])[0];
+  const opener = top && ppl.find((n) => nameKey(n) === nameKey(top.name));
+  const make = () => { let o = shuffle(ppl.map(nameKey)); if (opener) o = [nameKey(opener), ...o.filter((k) => k !== nameKey(opener))]; S.karaoke = o; save(); go(cur, true); };
+  const byKey = Object.fromEntries(ppl.map((n) => [nameKey(n), n]));
+  const order = (S.karaoke || []).filter((k) => byKey[k]);
+  return h('div', { class: 'center' },
+    opener ? h('div', {}, h('div', { class: 'kicker' }, `“${VOTES.find((v) => v.id === 'v3')?.text || '마이크 안 놓을 사람'}” 1위`), h('div', { class: 'h1', style: 'color:var(--red)' }, `첫 곡은 ${opener}님!`))
+           : h('div', { class: 'h2' }, '노래 순서를 뽑아요'),
+    order.length ? h('div', { class: 'order', style: 'margin-top:26px' }, order.map((k, i) => h('span', { class: 'n' + (i === 0 ? ' cur' : '') }, `${i + 1}. ${byKey[k]}`))) : '',
+    h('div', { class: 'row c', style: 'margin-top:34px' }, h('button', { class: 'primary', onclick: make }, order.length ? '순서 다시 뽑기' : '순서 뽑기')),
+  );
+});
+
+// ===== 야간 자율 =====
+divider('night', '야 간 자 율', '월 남 뽕', '22:00 ~', '야식 배달 · 트럼프 카드 준비');
 add('night', '월남뽕 규칙', () => h('div', { class: 'two' },
   h('div', {},
     h('div', { class: 'h2' }, '월남뽕 (기본 규칙)'),
@@ -609,10 +664,29 @@ add('end', '퇴실 점검', () => h('div', { class: 'two' },
       h('li', {}, '쓰레기 · 분리수거 · 설거지'),
       h('li', {}, '충전기 · 지갑 · 롤링페이퍼 챙기기'),
       h('li', {}, '냉장고 남은 음식 나눠 가기'),
-      h('li', {}, '퇴실 시간 지키고 해장하러 출발!'),
+      h('li', {}, '회비 정산은 집에 가서 깔끔하게'),
     )),
-  h('div', { class: 'panel center' }, h('h3', {}, '해 장 투 표'), h('div', { class: 'lead' }, '국밥 · 칼국수 · 짬뽕', h('br'), '손 들어 정해요')),
+  h('div', { class: 'panel center' }, h('h3', {}, '체 크 아 웃'), h('div', { class: 'h1', style: 'color:var(--red);font-size:110px;margin:0' }, '12:00')),
 ));
+const HAEJANG = [
+  ['참들뼈해장국 영종본점', '뼈해장국 · 순두부해장국', '운서역 2번 출구 앞 · 06:00–23:00'],
+  ['최가네원조양평해장국', '양평해장국 · 선지', '운서역 근처 · 선지 무한 리필'],
+  ['운서옥', '곰탕 · 국밥', '운서동 카페거리 · 10:00–22:00'],
+  ['교동짬뽕', '짬뽕 · 찹쌀탕수육', '넙디로 72 · 15:00까지 · 점심 웨이팅'],
+];
+add('end', '해장 투표', () => {
+  const tb = h('tbody');
+  const top = Math.max(0, ...HAEJANG.map(([n]) => S.hangover[n] || 0));
+  for (const [n, menu, note] of HAEJANG) {
+    const c = S.hangover[n] || 0;
+    const set = (d) => { S.hangover[n] = Math.max(0, c + d); save(); go(cur, true); };
+    tb.append(h('tr', {}, h('td', { class: 'n', style: top && c === top ? 'color:var(--red)' : '' }, n), h('td', {}, menu, h('br'), h('span', { class: 'note' }, note)),
+      h('td', { class: 'cnt' }, String(c)), h('td', { style: 'white-space:nowrap' }, h('button', { onclick: () => set(-1) }, '−'), ' ', h('button', { class: 'primary', onclick: () => set(1) }, '+'))));
+  }
+  return h('div', {},
+    h('div', { class: 'row', style: 'justify-content:space-between;margin-bottom:16px' }, h('div', { class: 'h2', style: 'margin:0' }, '해장은 어디로?'), h('span', { class: 'note' }, '손 든 사람 수만큼 + · 운서역 근처')),
+    h('table', { class: 'tally' }, tb));
+});
 add('end', '종례', () => h('div', { class: 'cover', style: 'display:flex;flex-direction:column' },
   h('div', { class: 'kicker' }, '종 례'),
   h('div', { class: 'h1', style: 'font-size:96px' }, '한 해 동안 고생 많았습니다'),

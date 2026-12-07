@@ -8,22 +8,23 @@
 - 진행자용 퀴즈 화면 (결과 공개): `https://ppmj789.github.io/sleepover-together/host.html` ← 비밀번호 없음, 당일 전엔 참가자에게 공유하지 마세요
 
 ```
-index.html        참가 동의서 (이름 · O/X 8문항 · 지목 투표 4개 · 선물 약속)
+index.html        참가 동의서 (이름(성 포함) · O/X 8문항 · 지목 투표 4개 · 인생 컨텐츠 · 어린 시절 사진 · 선물 약속)
 slides.html       당일 진행 슬라이드 (프로그램 순서대로 · 퀴즈 결과/선물 힌트 실시간)
 host.html         퀴즈 진행 화면 (문항별 'O 몇 명?' / 투표 1~3위 공개)
 config.js         ★ Supabase URL · 키 · 선물 상한 · 마감 시각 · 숙소 주소
 questions.js      퀴즈 문구 (문구는 수정 가능, id는 바꾸지 마세요)
 style.css         가정통신문 스타일
-supabase/schema.sql
+supabase/schema.sql              처음 설치용
+supabase/002_life_photo_edit.sql 인생 컨텐츠 · 사진 · 수정 링크 (schema.sql 다음에 실행)
 ```
 
 ## 1. Supabase (설정 완료)
 
-- 프로젝트: **UntoldChapters** (`kkkmsnyiwliovitsmsmw`) 에 `mt_rsvp`, `mt_config` 테이블과 함수(`mt_submit`, `mt_board`, `mt_results`, `mt_gifts`)를 추가했습니다. 기존 테이블은 건드리지 않았습니다.
+- 프로젝트: **UntoldChapters** (`kkkmsnyiwliovitsmsmw`) 에 `mt_rsvp`, `mt_config` 테이블과 함수(`mt_submit`, `mt_board`, `mt_results`, `mt_gifts`, `mt_load`, `mt_life`, `mt_photos`)와 사진 저장소 `mt-photos` 를 추가했습니다. 기존 테이블은 건드리지 않았습니다.
 - `config.js` 에 Project URL과 Publishable key가 들어 있습니다 (공개용 키라 노출돼도 괜찮습니다).
 - 진행자 화면(host.html)과 슬라이드는 비밀번호 없이 바로 열립니다.
 
-다른 프로젝트에 새로 깔 때만 `supabase/schema.sql` 을 SQL Editor 에서 실행하세요.
+다른 프로젝트에 새로 깔 때만 `supabase/schema.sql` → `supabase/002_life_photo_edit.sql` 순서로 SQL Editor 에서 실행하세요.
 
 ## 2. GitHub Pages
 
@@ -45,11 +46,13 @@ git add . && git commit -m "참가 동의서" && git push
 |---|---|
 | 제출한 사람 이름 | 누구나 (동의서 하단 현황) |
 | O/X 개별 답, 누구를 지목했는지 | Supabase 대시보드 관리자만 |
-| O/X 인원수, 투표 순위, 선물 힌트 | host.html · slides.html 주소를 아는 사람 (비밀번호 없음) |
+| O/X 인원수, 투표 순위, 선물 힌트, 인생 컨텐츠, 어린 시절 사진 | host.html · slides.html 주소를 아는 사람 (비밀번호 없음) |
 
-- 비밀번호 없이 **이름으로만** 구분합니다. 같은 이름으로 다시 내면 덮어씁니다.
+- 비밀번호 없이 **이름(성 포함)으로** 구분합니다. 제출하면 **수정 링크**가 나오고, 그 링크로 열면 내 답이 채워져 마감 전까지 고칠 수 있습니다.
+- 같은 이름으로 다시 내도 덮어씁니다.
   남의 이름으로 내려고 하면 "이미 제출된 이름, 덮어쓸까요?" 확인 창이 뜹니다.
-- 같은 기기에서 다시 열면 마지막에 낸 답이 채워져 있어 수정이 편합니다.
+- 같은 기기에서 다시 열면 마지막에 낸 답이 자동으로 채워집니다.
+- 사진은 긴 변 1280px JPEG 로 줄여서 올라가고, 파일 이름은 무작위라 목록으로는 볼 수 없습니다.
 
 ## 4. 운영 팁
 
