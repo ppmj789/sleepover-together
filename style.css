@@ -96,3 +96,4 @@ input[type=file] { font: inherit; max-width: 100%; }
 .editlink .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 6px; }
 .editlink input { min-height: 40px; font-size: 13px; }
 .ox td.q .abpad { display: inline-block; width: 1.3em; }
+.form .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }

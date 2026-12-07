@@ -51,7 +51,7 @@
             <tr><td rowspan="7" class="c">12.11.(금)</td><td class="c">12:00 ~ 13:30</td><td>서울역 출발, 을왕리 해수욕장으로 이동</td><td>12:00 서울역 출발</td></tr>
             <tr><td class="c">13:30 ~ 15:00</td><td>조개구이 중식 <a href="https://map.naver.com/p/entry/place/1320837561?placePath=%2Fmenu%2Flist" target="_blank" rel="noopener">[지도]</a></td><td>차가운 바닷바람 · 소주</td></tr>
             <tr><td class="c">15:00 ~ 16:00</td><td>장보기 및 숙소 입실</td><td>운서역 인근</td></tr>
-            <tr><td class="c">16:00 ~ 18:00</td><td>레크레이션 및 가벼운 음주<br>① 인생 컨텐츠 (하고 싶은 사람만)<br>② 퀴즈 (O/X · 지목 투표 · 어린 시절 사진)<br>③ 롤링페이퍼</td><td>17:30 저녁 배달 주문</td></tr>
+            <tr><td class="c">16:00 ~ 18:00</td><td>레크레이션 및 가벼운 음주<br>① 인생 컨텐츠 (하고 싶은 사람만)<br>② 퀴즈 (밸런스 게임 · 지목 투표 · 누구게? 사진·잠금화면·버킷리스트)<br>③ 롤링페이퍼</td><td>17:30 저녁 배달 주문</td></tr>
             <tr><td class="c">18:00 ~ 20:00</td><td>저녁 식사 및 <b>선물 교환</b></td><td>배달 (족발·보쌈, 치킨 등)</td></tr>
             <tr><td class="c">20:00 ~ 22:00</td><td>노래방</td><td>[노래방명] 단체실 예약</td></tr>
             <tr><td class="c">22:00 ~</td><td>월남뽕</td><td>야식 배달 · 트럼프 카드</td></tr>
@@ -114,20 +114,35 @@
       </tbody>
     </table>
 
-    <h2>5. 어린 시절 사진 <span class="sub">선택 · 당일 “이 아이는 누구?” 퀴즈에 나와요</span></h2>
+    <h2>5. 2027 버킷리스트 <span class="sub">필수 · 딱 하나 · 당일 “이 버킷리스트는 누구?” 퀴즈에 나와요</span></h2>
+    <table class="form">
+      <tbody>
+        <tr><th><label for="bucket">버킷리스트</label><small>내년에 꼭 해 보고 싶은 것</small></th><td><input type="text" id="bucket" maxlength="80" placeholder="예) 혼자 유럽 한 달 살기" required></td></tr>
+      </tbody>
+    </table>
+
+    <h2>6. 누구게? 사진 <span class="sub">선택 · 당일 “이건 누구?” 퀴즈에 나와요</span></h2>
     <table class="form">
       <tbody>
         <tr>
-          <th><label for="photo">사 진</label><small>얼굴이 보이는 1장</small></th>
+          <th><label for="photo">어린 시절 사진</label><small>얼굴이 보이는 1장</small></th>
           <td>
             <input type="file" id="photo" accept="image/*">
-            <div class="photo-preview" id="photoPreview" hidden><img id="photoImg" alt="올린 사진 미리보기"><button type="button" id="photoRemove">사진 빼기</button></div>
+            <div class="photo-preview" id="photoPreview" hidden><img id="photoImg" alt="올린 어린 시절 사진 미리보기"><button type="button" id="photoRemove">사진 빼기</button></div>
+          </td>
+        </tr>
+        <tr>
+          <th><label for="lock">잠금화면 캡처</label><small>지금 쓰는 휴대폰 잠금화면</small></th>
+          <td>
+            <input type="file" id="lock" accept="image/*">
+            <div class="hint">알림이 안 보이게 캡처해 주세요. 시간·날짜는 그대로 둬도 괜찮아요.</div>
+            <div class="photo-preview" id="lockPreview" hidden><img id="lockImg" alt="올린 잠금화면 미리보기"><button type="button" id="lockRemove">사진 빼기</button></div>
           </td>
         </tr>
       </tbody>
     </table>
 
-    <h2>6. 선물 교환 <span class="sub">저녁 식사 때 해요</span></h2>
+    <h2>7. 선물 교환 <span class="sub">저녁 식사 때 해요</span></h2>
     <table class="form">
       <tbody>
         <tr>
@@ -171,7 +186,6 @@ const PHOTO_BUCKET = 'mt-photos';
 const photoUrl = (path) => `${CONFIG.SUPABASE_URL}/storage/v1/object/public/${PHOTO_BUCKET}/${path}`;
 let submittedKeys = new Set();
 let mine = null;            // 이 기기/링크로 확인된 내 응답 { token, name }
-let photo = { path: null, blob: null, removed: false };
 
 function el(tag, attrs = {}, text) {
   const n = document.createElement(tag);
@@ -229,11 +243,7 @@ $('giftLimitText').textContent = `${(CONFIG.GIFT_LIMIT / 10000).toLocaleString('
   });
 }
 
-// ---- 사진 ----
-function showPhoto(src) {
-  if (src) { $('photoImg').src = src; $('photoPreview').hidden = false; }
-  else { $('photoImg').removeAttribute('src'); $('photoPreview').hidden = true; }
-}
+// ---- 사진 (어린 시절 사진 · 잠금화면) ----
 async function shrink(file) {
   // 긴 변 1280px JPEG 로 줄여서 올림 (용량 절약)
   const bmp = await createImageBitmap(file).catch(() => null);
@@ -246,19 +256,37 @@ async function shrink(file) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.85));
 }
-$('photo').addEventListener('change', async () => {
-  const f = $('photo').files[0]; if (!f) return;
-  try {
-    const blob = await shrink(f);
-    if (!blob) throw new Error();
-    photo = { ...photo, blob, removed: false };
-    showPhoto(URL.createObjectURL(blob));
-  } catch {
-    $('photo').value = '';
-    show('사진을 읽지 못했어요. JPG나 PNG 사진으로 다시 골라 주세요.', true);
-  }
-});
-$('photoRemove').addEventListener('click', () => { photo = { path: photo.path, blob: null, removed: true }; $('photo').value = ''; showPhoto(null); });
+function uploader(id, label) {
+  let st = { path: null, blob: null, removed: false };
+  const paint = (src) => {
+    if (src) { $(`${id}Img`).src = src; $(`${id}Preview`).hidden = false; }
+    else { $(`${id}Img`).removeAttribute('src'); $(`${id}Preview`).hidden = true; }
+  };
+  $(id).addEventListener('change', async () => {
+    const f = $(id).files[0]; if (!f) return;
+    try {
+      const blob = await shrink(f); if (!blob) throw new Error();
+      st = { ...st, blob, removed: false }; paint(URL.createObjectURL(blob));
+    } catch { $(id).value = ''; show(`${label}을 읽지 못했어요. JPG나 PNG 사진으로 다시 골라 주세요.`, true); }
+  });
+  $(`${id}Remove`).addEventListener('click', () => { st = { path: st.path, blob: null, removed: true }; $(id).value = ''; paint(null); });
+  return {
+    set(path) { st = { path: path || null, blob: null, removed: false }; paint(path ? photoUrl(path) : null); },
+    // 제출 직전: 새 사진이면 올리고 경로, 뺐으면 '', 그대로면 null
+    async commit() {
+      if (st.blob) {
+        const path = `${crypto.randomUUID()}.jpg`;
+        const up = await sb.storage.from(PHOTO_BUCKET).upload(path, st.blob, { contentType: 'image/jpeg', upsert: false });
+        if (up.error) throw new Error(`${label}을 올리지 못했어요. 사진 없이 내거나 잠시 뒤 다시 시도해 주세요.`);
+        return path;
+      }
+      return st.removed ? '' : null;
+    },
+    done(p) { if (p) st = { path: p, blob: null, removed: false }; else if (p === '') st = { path: null, blob: null, removed: false }; },
+  };
+}
+const photoUp = uploader('photo', '어린 시절 사진');
+const lockUp = uploader('lock', '잠금화면 사진');
 
 // ---- 수정 링크 ----
 function showEditLink(token) {
@@ -279,8 +307,9 @@ function fill(d) {
   for (const [k, v] of Object.entries(d.votes || {})) { if ($(k)) $(k).value = v; }
   $('life1').value = (d.life || [])[0] || '';
   $('giftOk').checked = true;
-  photo = { path: d.photo || null, blob: null, removed: false };
-  showPhoto(d.photo ? photoUrl(d.photo) : null);
+  $('bucket').value = d.bucket || '';
+  photoUp.set(d.photo);
+  lockUp.set(d.lockscreen);
 }
 
 async function loadMine() {
@@ -335,6 +364,8 @@ $('rsvpForm').addEventListener('submit', async (e) => {
   const votes = {};
   VOTES.forEach((v) => { const val = $(v.id).value.trim(); if (val) votes[v.id] = val; });
   const life = [$('life1').value.trim()].filter(Boolean);
+  const bucket = $('bucket').value.trim();
+  if (bucket.length < 2) { show('2027 버킷리스트를 하나 적어 주세요.', true); $('bucket').focus(); return; }
 
   const isMine = mine && nameKey(mine.name) === nameKey(name);
   if (submittedKeys.has(nameKey(name)) && !isMine && !mine) {
@@ -343,25 +374,20 @@ $('rsvpForm').addEventListener('submit', async (e) => {
 
   $('submitBtn').disabled = true;
   show('제출하는 중…');
-  let pPhoto = null;                                  // null = 그대로
-  if (photo.blob) {
-    const path = `${crypto.randomUUID()}.jpg`;
-    const up = await sb.storage.from(PHOTO_BUCKET).upload(path, photo.blob, { contentType: 'image/jpeg', upsert: false });
-    if (up.error) { $('submitBtn').disabled = false; show('사진을 올리지 못했어요. 사진 없이 내거나 잠시 뒤 다시 시도해 주세요.', true); return; }
-    pPhoto = path;
-  } else if (photo.removed) pPhoto = '';
+  let pPhoto, pLock;
+  try { pPhoto = await photoUp.commit(); pLock = await lockUp.commit(); }
+  catch (err) { $('submitBtn').disabled = false; show(err.message, true); return; }
 
   const { data, error } = await sb.rpc('mt_submit', {
     p_name: name, p_gift_ok: true, p_gift_hint: null, p_ox: ox, p_votes: votes,
-    p_life: life, p_photo: pPhoto, p_token: mine?.token || null,
+    p_life: life, p_photo: pPhoto, p_token: mine?.token || null, p_bucket: bucket, p_lock: pLock,
   });
   $('submitBtn').disabled = false;
   if (error) { show(error.message || '제출하지 못했어요. 잠시 뒤 다시 시도해 주세요.', true); return; }
 
   mine = { token: data.token, name };
   try { localStorage.setItem(STORE, JSON.stringify(mine)); } catch {}
-  if (pPhoto) photo = { path: pPhoto, blob: null, removed: false };
-  else if (pPhoto === '') photo = { path: null, blob: null, removed: false };
+  photoUp.done(pPhoto); lockUp.done(pLock);
   showEditLink(data.token);
   show(data.status === 'updated' ? '수정됐어요. 감사합니다!' : '제출됐어요. 아래 수정 링크를 저장해 두세요. 12월 11일에 만나요!');
   await loadBoard();

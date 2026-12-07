@@ -64,8 +64,8 @@ input[type=text] { font: inherit; font-size: 24px; padding: 10px 14px; border: 2
 
 /* 공통 조각 */
 .kicker { font-size: 26px; letter-spacing: .3em; color: var(--muted); }
-.h1 { font-size: 76px; font-weight: 700; line-height: 1.2; margin: 10px 0; letter-spacing: -.01em; text-wrap: balance; }
-.h2 { font-size: 54px; font-weight: 700; line-height: 1.25; margin: 0 0 18px; text-wrap: balance; }
+.h1 { font-size: 76px; font-weight: 700; line-height: 1.2; margin: 10px 0; letter-spacing: -.01em; text-wrap: balance; word-break: keep-all; }
+.h2 { font-size: 54px; font-weight: 700; line-height: 1.25; margin: 0 0 18px; text-wrap: balance; word-break: keep-all; }
 .lead { font-size: 30px; line-height: 1.6; }
 .muted { color: var(--muted); }
 .red { color: var(--red); }
@@ -169,6 +169,10 @@ button.chip { font-weight: 400; }
 
 .photo { display: grid; grid-template-columns: 1fr 1fr; gap: 50px; align-items: center; height: 100%; }
 .photo .frame-img { height: 600px; display: flex; align-items: center; justify-content: center; border: 2px solid var(--ink); background: #fff; padding: 10px; box-shadow: 8px 8px 0 var(--soft); }
+.photo .frame-img.tall { width: 340px; height: 640px; margin: 0 auto; border-radius: 34px; border-width: 4px; padding: 6px; background: #111; }
+.photo .frame-img.tall img { border-radius: 28px; filter: none; width: 100%; height: 100%; object-fit: cover; }
+.bucket { border: 3px double var(--ink); background: #fff; padding: 40px 44px; font-size: 54px; font-weight: 700; line-height: 1.4; text-align: center; text-wrap: balance; word-break: keep-all; position: relative; }
+.bucket::before { content: '2027 BUCKET LIST'; position: absolute; top: -16px; left: 50%; transform: translateX(-50%); background: var(--paper); padding: 0 14px; font-size: 18px; letter-spacing: .3em; color: var(--red); }
 .photo .frame-img img { max-width: 100%; max-height: 100%; object-fit: contain; filter: sepia(.15); }
 .life { list-style: none; margin: 10px 0 0; padding: 0; font-size: 34px; line-height: 1.55; }
 .life li::before { content: '♪ '; color: var(--red); }
@@ -247,18 +251,18 @@ function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add(
 
 // ---------- 진행 기록 (이 기기 브라우저에만 저장) ----------
 const STORE = 'sleepover-together:slides';
-const blank = () => ({ absent: [], extra: [], spoken: [], volunteers: [], optout: [], speaker: null, scores: {}, rolling: null, round: 1, karaoke: null, gifts: null, giftIdx: 0, giftShown: false, photoOrder: null, photoIdx: 0, photoShown: false, hangover: {} });
+const blank = () => ({ absent: [], extra: [], spoken: [], volunteers: [], optout: [], speaker: null, scores: {}, rolling: null, round: 1, karaoke: null, gifts: null, giftIdx: 0, giftShown: false, guess: {}, hangover: {} });
 let S = blank();
 try { S = { ...blank(), ...(JSON.parse(localStorage.getItem(STORE) || 'null') || {}) }; } catch {}
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch {} };
 
 // ---------- Supabase 데이터 ----------
-let D = { names: [], results: null, gifts: [], life: [], photos: [], ok: false };
+let D = { names: [], results: null, gifts: [], life: [], photos: [], buckets: [], locks: [], ok: false };
 const photoUrl = (path) => `${CONFIG.SUPABASE_URL}/storage/v1/object/public/mt-photos/${path}`;
 async function loadData(quiet) {
-  const [b, r, g, l, ph] = await Promise.all([sb.rpc('mt_board'), sb.rpc('mt_results'), sb.rpc('mt_gifts'), sb.rpc('mt_life'), sb.rpc('mt_photos')]);
+  const [b, r, g, l, ph, bk, lk] = await Promise.all([sb.rpc('mt_board'), sb.rpc('mt_results'), sb.rpc('mt_gifts'), sb.rpc('mt_life'), sb.rpc('mt_photos'), sb.rpc('mt_buckets'), sb.rpc('mt_locks')]);
   if (b.error || r.error) { if (!quiet) toast('응답을 불러오지 못했어요. 와이파이를 확인해 주세요.'); return; }
-  D = { names: b.data.names || [], results: r.data, gifts: g.error ? [] : (g.data || []), life: l.error ? [] : (l.data || []), photos: ph.error ? [] : (ph.data || []), ok: true };
+  D = { names: b.data.names || [], results: r.data, gifts: g.error ? [] : (g.data || []), life: l.error ? [] : (l.data || []), photos: ph.error ? [] : (ph.data || []), buckets: bk.error ? [] : (bk.data || []), locks: lk.error ? [] : (lk.data || []), ok: true };
   if (!quiet) toast(`응답 ${D.results.total}명 불러옴`);
   go(cur, true);
 }
@@ -443,13 +447,13 @@ add('p1', '발표자 뽑기', () => {
 });
 
 // ===== 2교시 퀴즈 =====
-divider('p2', '2 교 시', '퀴 즈', '동의서에 답한 그대로!', '밸런스 게임 · 해 본 적 있다 · 지목 투표 · 이 아이는 누구?');
+divider('p2', '2 교 시', '퀴 즈', '동의서에 답한 그대로!', '밸런스 게임 · 지목 투표 · 누구게? (사진 · 잠금화면 · 버킷리스트)');
 add('p2', '퀴즈 규칙', () => h('div', {},
   h('div', { class: 'h2' }, '채점 기준'),
   h('ul', { class: 'points' },
     h('li', {}, h('b', {}, `밸런스 게임 · 해 본 적 있다 ${OX.length}문항`), ' — “A(O)는 몇 명?” 가장 가깝게 맞힌 사람 1점'),
     h('li', {}, h('b', {}, '지목 투표 4문항'), ' — 1위를 맞힌 사람 1점'),
-    h('li', {}, h('b', {}, '어린 시절 사진'), ' — 이 아이는 누구? 먼저 맞힌 사람 1점'),
+    h('li', {}, h('b', {}, '누구게? (어린 시절 사진 · 잠금화면 · 버킷리스트)'), ' — 먼저 맞힌 사람 1점'),
     h('li', {}, '개인 답은 공개되지 않아요. 인원수와 순위만!'),
     h('li', {}, '정답 공개 후 맞힌 사람 이름을 눌러 점수를 줘요'),
   ),
@@ -490,33 +494,41 @@ QS.forEach((q, qi) => add('p2', `${qi + 1}. ${q.type === 'vote' ? q.text : qText
     ans,
     h('div', { class: 'qfoot' }, h('div', { class: 'who' }, h('div', { class: 'lbl' }, '맞힌 사람 (눌러서 1점)'), who), revealBtn));
 }));
-add('p2', '이 아이는 누구?', () => {
-  const list = D.photos || [];
-  if (!list.length) return h('div', { class: 'center' }, h('div', { class: 'h2' }, '이 아이는 누구?'), h('p', { class: 'lead muted' }, D.ok ? '아직 올라온 어린 시절 사진이 없어요. 건너뛰어도 돼요!' : '불러오는 중…'));
-  const paths = list.map((x) => x.path);
-  if (!S.photoOrder || S.photoOrder.length !== paths.length || !S.photoOrder.every((p) => paths.includes(p))) { S.photoOrder = shuffle(paths); S.photoIdx = 0; S.photoShown = false; save(); }
-  const path = S.photoOrder[S.photoIdx];
-  const who = list.find((x) => x.path === path)?.name || '';
-  const qid = `ph:${path}`;
-  const step = (d) => { S.photoIdx = Math.min(Math.max(S.photoIdx + d, 0), S.photoOrder.length - 1); S.photoShown = false; save(); go(cur, true); };
-  const chipsEl = h('div', { class: 'chips', style: 'justify-content:flex-start' });
-  const renderWho = () => chipsEl.replaceChildren(...present().map((n) => {
-    const k = nameKey(n), on = (S.scores[qid] || []).includes(k);
-    return h('button', { class: 'chip' + (on ? ' mark' : ''), style: 'font-size:18px;padding:4px 12px', onclick: () => { const a = S.scores[qid] || []; S.scores[qid] = on ? a.filter((x) => x !== k) : [...a, k]; save(); renderWho(); } }, n);
-  }));
-  renderWho();
-  return h('div', { class: 'photo' },
-    h('div', { class: 'frame-img' }, h('img', { src: photoUrl(path), alt: '어린 시절 사진' })),
-    h('div', {},
-      h('div', { class: 'kicker' }, `사진 ${S.photoIdx + 1} / ${S.photoOrder.length}`),
-      h('div', { class: 'h1', style: 'font-size:84px' }, '이 아이는 누구?'),
-      h('div', { class: 'draw' + (S.photoShown ? ' landed' : ''), style: 'font-size:100px;min-height:130px;justify-content:flex-start' }, S.photoShown ? who : '?'),
-      h('div', { class: 'row', style: 'margin:14px 0 22px' },
-        h('button', { onclick: () => step(-1), disabled: S.photoIdx === 0 }, '이전'),
-        h('button', { class: 'primary', onclick: () => { S.photoShown = true; save(); go(cur, true); }, disabled: S.photoShown }, '정답 공개'),
-        h('button', { onclick: () => step(1), disabled: S.photoIdx >= S.photoOrder.length - 1 }, '다음 사진')),
-      h('div', { class: 'note', style: 'margin-bottom:6px' }, '맞힌 사람 (눌러서 1점)'), chipsEl));
-});
+// 사진·잠금화면·버킷리스트: "이건 누구?" 공통 진행
+function guessGame(gid, title, kicker, getList, keyOf, media, empty) {
+  add('p2', title, () => {
+    const list = getList();
+    if (!list.length) return h('div', { class: 'center' }, h('div', { class: 'h2' }, title), h('p', { class: 'lead muted' }, D.ok ? empty : '불러오는 중…'));
+    const keys = list.map(keyOf);
+    let G = S.guess[gid];
+    if (!G || G.order.length !== keys.length || !G.order.every((k) => keys.includes(k))) { G = S.guess[gid] = { order: shuffle(keys), idx: 0, shown: false }; save(); }
+    const item = list.find((x) => keyOf(x) === G.order[G.idx]);
+    const qid = `${gid}:${keyOf(item)}`;
+    const step = (d) => { G.idx = Math.min(Math.max(G.idx + d, 0), G.order.length - 1); G.shown = false; save(); go(cur, true); };
+    const chipsEl = h('div', { class: 'chips', style: 'justify-content:flex-start' });
+    const renderWho = () => chipsEl.replaceChildren(...present().map((n) => {
+      const k = nameKey(n), on = (S.scores[qid] || []).includes(k);
+      return h('button', { class: 'chip' + (on ? ' mark' : ''), style: 'font-size:18px;padding:4px 12px', onclick: () => { const a = S.scores[qid] || []; S.scores[qid] = on ? a.filter((x) => x !== k) : [...a, k]; save(); renderWho(); } }, n);
+    }));
+    renderWho();
+    const side = h('div', {},
+      h('div', { class: 'kicker' }, `${kicker} ${G.idx + 1} / ${G.order.length}`),
+      h('div', { class: 'h1', style: 'font-size:76px' }, title),
+      h('div', { class: 'draw' + (G.shown ? ' landed' : ''), style: 'font-size:96px;min-height:120px;justify-content:flex-start' }, G.shown ? item.name : '?'),
+      h('div', { class: 'row', style: 'margin:12px 0 20px' },
+        h('button', { onclick: () => step(-1), disabled: G.idx === 0 }, '이전'),
+        h('button', { class: 'primary', onclick: () => { G.shown = true; save(); go(cur, true); }, disabled: G.shown }, '정답 공개'),
+        h('button', { onclick: () => step(1), disabled: G.idx >= G.order.length - 1 }, '다음')),
+      h('div', { class: 'note', style: 'margin-bottom:6px' }, '맞힌 사람 (눌러서 1점)'), chipsEl);
+    return h('div', { class: 'photo' }, media(item), side);
+  });
+}
+guessGame('photo', '이 아이는 누구?', '어린 시절 사진', () => D.photos || [], (x) => x.path,
+  (x) => h('div', { class: 'frame-img' }, h('img', { src: photoUrl(x.path), alt: '어린 시절 사진' })), '아직 올라온 어린 시절 사진이 없어요. 건너뛰어도 돼요!');
+guessGame('lock', '이 잠금화면은 누구?', '잠금화면', () => D.locks || [], (x) => x.path,
+  (x) => h('div', { class: 'frame-img tall' }, h('img', { src: photoUrl(x.path), alt: '잠금화면 캡처' })), '아직 올라온 잠금화면이 없어요. 건너뛰어도 돼요!');
+guessGame('bucket', '이 버킷리스트는 누구?', '버킷리스트', () => D.buckets || [], (x) => nameKey(x.name),
+  (x) => h('div', { class: 'bucket' }, x.bucket), '아직 버킷리스트가 없어요.');
 add('p2', '퀴즈 왕', () => {
   const tally = present().map((n) => ({ n, s: Object.values(S.scores).filter((a) => a.includes(nameKey(n))).length })).sort((a, b) => b.s - a.s || a.n.localeCompare(b.n, 'ko'));
   const best = tally.length ? tally[0].s : 0;
