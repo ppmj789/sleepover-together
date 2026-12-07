@@ -395,7 +395,7 @@ add('p1', '인생 컨텐츠 방법', () => h('div', { class: 'two' },
   h('div', {},
     h('div', { class: 'h2' }, '이렇게 해요'),
     h('ul', { class: 'points' },
-      h('li', {}, '내 인생 컨텐츠 ', h('b', { class: 'red' }, '3개'), ' — 영화 · 음악 · 책 · 뭐든'),
+      h('li', {}, '내 인생 컨텐츠 ', h('b', { class: 'red' }, '딱 하나'), ' — 영화 · 음악 · 책 · 뭐든'),
       h('li', {}, '“왜 이게 내 인생 컨텐츠인지” 짧게'),
       h('li', {}, '1인 ', h('b', { class: 'red' }, '3분'), ' · 듣는 사람은 질문 하나씩'),
       h('li', {}, '하고 싶은 사람만! 운영진은 부끄러움을 감수합니다'),
@@ -411,7 +411,7 @@ add('p1', '발표자 뽑기', () => {
   const pool = () => ppl.filter((n) => isIn(n) && !S.spoken.includes(nameKey(n)));
   const shown = h('div', { class: 'draw', style: 'font-size:110px;min-height:130px' }, S.speaker || (pool().length ? '?' : '발표할 사람을 아래에서 골라 주세요'));
   if (!S.speaker && !pool().length) shown.style.fontSize = '40px';
-  const items = h('ol', { class: 'life', style: 'min-height:160px' });
+  const items = h('ol', { class: 'life', style: 'min-height:70px;font-size:44px' });
   const paintItems = (name) => items.replaceChildren(...(lifeOf[nameKey(name)] || []).map((t) => h('li', {}, t)));
   if (S.speaker) { shown.className = 'draw landed'; paintItems(S.speaker); }
   const tm = timer(180, '발표');
@@ -569,7 +569,6 @@ add('meal', '건배사 뽑기', () => {
 
 add('meal', '선물 교환', () => {
   const ppl = present();
-  const hintOf = Object.fromEntries((D.gifts || []).map((g) => [nameKey(g.name), g.hint]));
   const byKey = Object.fromEntries(ppl.map((n) => [nameKey(n), n]));
   const valid = S.gifts && S.gifts.length === ppl.length && S.gifts.every(([a, b]) => byKey[a] && byKey[b]);
   const draw = () => {
@@ -581,16 +580,15 @@ add('meal', '선물 교환', () => {
     h('div', { class: 'h2' }, '선물 교환'),
     h('ul', { class: 'points', style: 'text-align:left;display:inline-block' },
       h('li', {}, '누가 누구에게 줄지 자동으로 뽑아요 (자기 선물은 안 받아요)'),
-      h('li', {}, '받는 사람이 동의서에 적힌 ', h('b', {}, '선물 힌트'), '를 보고 보낸 사람을 맞혀요'),
+      h('li', {}, '받는 사람이 선물을 열어 보고 ', h('b', {}, '보낸 사람'), '을 맞혀요'),
       h('li', {}, '맞히면 박수, 틀리면 원샷(선택)')),
     h('div', { class: 'row c', style: 'margin-top:30px' }, h('button', { class: 'primary', onclick: draw }, `${ppl.length}명 짝 뽑기`)));
   const [giver, recv] = S.gifts[S.giftIdx];
-  const hint = hintOf[giver];
   const step = (d) => { S.giftIdx = Math.min(Math.max(S.giftIdx + d, 0), S.gifts.length - 1); S.giftShown = false; save(); go(cur, true); };
   return h('div', { class: 'gift' },
     h('div', { class: 'kicker' }, `선물 ${S.giftIdx + 1} / ${S.gifts.length}`),
     h('div', { class: 'h2', style: 'margin:14px 0 0' }, h('span', { class: 'red' }, byKey[recv]), '님이 받을 선물'),
-    hint ? h('div', { class: 'hint' }, hint) : h('div', { class: 'lead muted', style: 'margin:30px 0' }, '힌트가 없는 선물이에요 — 상자를 흔들어 보세요!'),
+    h('div', { class: 'lead muted', style: 'margin:30px 0' }, '선물을 열어 보고, 누가 줬을지 맞혀 보세요!'),
     h('div', { class: 'lead', style: 'min-height:60px' }, S.giftShown ? h('span', {}, '보낸 사람은 ', h('b', { class: 'red', style: 'font-size:56px' }, byKey[giver]), '님!') : '보낸 사람은 누구일까요?'),
     h('div', { class: 'row c', style: 'margin-top:20px' },
       h('button', { onclick: () => step(-1), disabled: S.giftIdx === 0 }, '이전'),

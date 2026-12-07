@@ -107,12 +107,10 @@
     </table>
     <datalist id="nameList"></datalist>
 
-    <h2>4. 나의 인생 컨텐츠 <span class="sub">선택 · 하고 싶은 사람만 · 1교시에 소개해요</span></h2>
+    <h2>4. 나의 인생 컨텐츠 <span class="sub">선택 · 하고 싶은 사람만 · 딱 하나 · 1교시에 소개해요</span></h2>
     <table class="form">
       <tbody>
-        <tr><th><label for="life1">첫 번째</label><small>영화 · 음악 · 책 · 뭐든 OK</small></th><td><input type="text" id="life1" maxlength="60" placeholder="예) 영화 〈어바웃 타임〉"></td></tr>
-        <tr><th><label for="life2">두 번째</label></th><td><input type="text" id="life2" maxlength="60" placeholder="예) 노래 ○○ — ○○"></td></tr>
-        <tr><th><label for="life3">세 번째</label></th><td><input type="text" id="life3" maxlength="60" placeholder="예) 책 『○○』"></td></tr>
+        <tr><th><label for="life1">인생 컨텐츠</label><small>영화 · 음악 · 책 · 뭐든 OK</small></th><td><input type="text" id="life1" maxlength="60" placeholder="예) 영화 〈어바웃 타임〉"></td></tr>
       </tbody>
     </table>
 
@@ -135,10 +133,6 @@
         <tr>
           <th>약 속</th>
           <td><label class="check"><input type="checkbox" id="giftOk"><span><b id="giftLimitText">2만원 미만</b>으로 선물을 준비할게요</span></label></td>
-        </tr>
-        <tr>
-          <th><label for="giftHint">선물 힌트</label><small>선택 · 추첨할 때 읽어 줄게요</small></th>
-          <td><input type="text" id="giftHint" maxlength="100" placeholder="예) 겨울에 쓰는 물건"></td>
         </tr>
       </tbody>
     </table>
@@ -279,9 +273,8 @@ function fill(d) {
     const r = document.querySelector(`input[name="${k}"][value="${v}"]`); if (r) r.checked = true;
   }
   for (const [k, v] of Object.entries(d.votes || {})) { if ($(k)) $(k).value = v; }
-  (d.life || []).forEach((v, i) => { if ($(`life${i + 1}`)) $(`life${i + 1}`).value = v; });
+  $('life1').value = (d.life || [])[0] || '';
   $('giftOk').checked = true;
-  $('giftHint').value = d.gift_hint || '';
   photo = { path: d.photo || null, blob: null, removed: false };
   showPhoto(d.photo ? photoUrl(d.photo) : null);
 }
@@ -337,7 +330,7 @@ $('rsvpForm').addEventListener('submit', async (e) => {
 
   const votes = {};
   VOTES.forEach((v) => { const val = $(v.id).value.trim(); if (val) votes[v.id] = val; });
-  const life = [1, 2, 3].map((i) => $(`life${i}`).value.trim()).filter(Boolean);
+  const life = [$('life1').value.trim()].filter(Boolean);
 
   const isMine = mine && nameKey(mine.name) === nameKey(name);
   if (submittedKeys.has(nameKey(name)) && !isMine && !mine) {
@@ -355,7 +348,7 @@ $('rsvpForm').addEventListener('submit', async (e) => {
   } else if (photo.removed) pPhoto = '';
 
   const { data, error } = await sb.rpc('mt_submit', {
-    p_name: name, p_gift_ok: true, p_gift_hint: $('giftHint').value, p_ox: ox, p_votes: votes,
+    p_name: name, p_gift_ok: true, p_gift_hint: null, p_ox: ox, p_votes: votes,
     p_life: life, p_photo: pPhoto, p_token: mine?.token || null,
   });
   $('submitBtn').disabled = false;
