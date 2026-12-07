@@ -18,15 +18,16 @@ supabase/schema.sql              처음 설치용
 supabase/002_life_photo_edit.sql 인생 컨텐츠 · 사진 · 수정 링크 (schema.sql 다음에 실행)
 supabase/003_bucket.sql          2027 버킷리스트 (002 다음)
 supabase/004_lockscreen.sql      잠금화면 캡처 (003 다음)
+supabase/005_brag.sql            2026 올해의 자랑 (004 다음)
 ```
 
 ## 1. Supabase (설정 완료)
 
-- 프로젝트: **UntoldChapters** (`kkkmsnyiwliovitsmsmw`) 에 `mt_rsvp`, `mt_config` 테이블과 함수(`mt_submit`, `mt_board`, `mt_results`, `mt_gifts`, `mt_load`, `mt_life`, `mt_photos`, `mt_buckets`, `mt_locks`)와 사진 저장소 `mt-photos` 를 추가했습니다. 기존 테이블은 건드리지 않았습니다.
+- 프로젝트: **UntoldChapters** (`kkkmsnyiwliovitsmsmw`) 에 `mt_rsvp`, `mt_config` 테이블과 함수(`mt_submit`, `mt_board`, `mt_results`, `mt_gifts`, `mt_load`, `mt_life`, `mt_photos`, `mt_buckets`, `mt_locks`, `mt_brags`)와 사진 저장소 `mt-photos` 를 추가했습니다. 기존 테이블은 건드리지 않았습니다.
 - `config.js` 에 Project URL과 Publishable key가 들어 있습니다 (공개용 키라 노출돼도 괜찮습니다).
 - 진행자 화면(host.html)과 슬라이드는 비밀번호 없이 바로 열립니다.
 
-다른 프로젝트에 새로 깔 때만 `supabase/schema.sql` → `002` → `003` → `004` 순서로 SQL Editor 에서 실행하세요.
+다른 프로젝트에 새로 깔 때만 `supabase/schema.sql` → `002` → `003` → `004` → `005` 순서로 SQL Editor 에서 실행하세요.
 
 ## 2. GitHub Pages
 
@@ -48,7 +49,7 @@ git add . && git commit -m "참가 동의서" && git push
 |---|---|
 | 제출한 사람 이름 | 누구나 (동의서 하단 현황) |
 | O/X 개별 답, 누구를 지목했는지 | Supabase 대시보드 관리자만 |
-| O/X 인원수, 투표 순위, 선물 힌트, 인생 컨텐츠, 어린 시절 사진, 잠금화면, 버킷리스트 | host.html · slides.html 주소를 아는 사람 (비밀번호 없음) |
+| O/X 인원수, 투표 순위, 선물 힌트, 인생 컨텐츠, 어린 시절 사진, 잠금화면, 올해의 자랑, 버킷리스트 | host.html · slides.html 주소를 아는 사람 (비밀번호 없음) |
 
 - 비밀번호 없이 **이름(성 포함)으로** 구분합니다. 제출하면 **수정 링크**가 나오고, 그 링크로 열면 내 답이 채워져 마감 전까지 고칠 수 있습니다.
 - 같은 이름으로 다시 내도 덮어씁니다.

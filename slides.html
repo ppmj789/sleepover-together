@@ -172,7 +172,7 @@ button.chip { font-weight: 400; }
 .photo .frame-img.tall { width: 340px; height: 640px; margin: 0 auto; border-radius: 34px; border-width: 4px; padding: 6px; background: #111; }
 .photo .frame-img.tall img { border-radius: 28px; filter: none; width: 100%; height: 100%; object-fit: cover; }
 .bucket { border: 3px double var(--ink); background: #fff; padding: 40px 44px; font-size: 54px; font-weight: 700; line-height: 1.4; text-align: center; text-wrap: balance; word-break: keep-all; position: relative; }
-.bucket::before { content: '2027 BUCKET LIST'; position: absolute; top: -16px; left: 50%; transform: translateX(-50%); background: var(--paper); padding: 0 14px; font-size: 18px; letter-spacing: .3em; color: var(--red); }
+.bucket::before { content: attr(data-label); position: absolute; top: -16px; left: 50%; transform: translateX(-50%); background: var(--paper); padding: 0 14px; font-size: 18px; letter-spacing: .3em; color: var(--red); }
 .photo .frame-img img { max-width: 100%; max-height: 100%; object-fit: contain; filter: sepia(.15); }
 .life { list-style: none; margin: 10px 0 0; padding: 0; font-size: 34px; line-height: 1.55; }
 .life li::before { content: '♪ '; color: var(--red); }
@@ -257,12 +257,12 @@ try { S = { ...blank(), ...(JSON.parse(localStorage.getItem(STORE) || 'null') ||
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch {} };
 
 // ---------- Supabase 데이터 ----------
-let D = { names: [], results: null, gifts: [], life: [], photos: [], buckets: [], locks: [], ok: false };
+let D = { names: [], results: null, gifts: [], life: [], photos: [], buckets: [], locks: [], brags: [], ok: false };
 const photoUrl = (path) => `${CONFIG.SUPABASE_URL}/storage/v1/object/public/mt-photos/${path}`;
 async function loadData(quiet) {
-  const [b, r, g, l, ph, bk, lk] = await Promise.all([sb.rpc('mt_board'), sb.rpc('mt_results'), sb.rpc('mt_gifts'), sb.rpc('mt_life'), sb.rpc('mt_photos'), sb.rpc('mt_buckets'), sb.rpc('mt_locks')]);
+  const [b, r, g, l, ph, bk, lk, br] = await Promise.all([sb.rpc('mt_board'), sb.rpc('mt_results'), sb.rpc('mt_gifts'), sb.rpc('mt_life'), sb.rpc('mt_photos'), sb.rpc('mt_buckets'), sb.rpc('mt_locks'), sb.rpc('mt_brags')]);
   if (b.error || r.error) { if (!quiet) toast('응답을 불러오지 못했어요. 와이파이를 확인해 주세요.'); return; }
-  D = { names: b.data.names || [], results: r.data, gifts: g.error ? [] : (g.data || []), life: l.error ? [] : (l.data || []), photos: ph.error ? [] : (ph.data || []), buckets: bk.error ? [] : (bk.data || []), locks: lk.error ? [] : (lk.data || []), ok: true };
+  D = { names: b.data.names || [], results: r.data, gifts: g.error ? [] : (g.data || []), life: l.error ? [] : (l.data || []), photos: ph.error ? [] : (ph.data || []), buckets: bk.error ? [] : (bk.data || []), locks: lk.error ? [] : (lk.data || []), brags: br.error ? [] : (br.data || []), ok: true };
   if (!quiet) toast(`응답 ${D.results.total}명 불러옴`);
   go(cur, true);
 }
@@ -329,7 +329,7 @@ add('open', '표지', () => h('div', { class: 'cover', style: 'display:flex;flex
   h('div', { class: 'slogan' }, '모르는 밤이 제일 재밌다 · 우리만의 1박 2일'),
   h('div', { class: 'h1' }, '未知의 외박'),
   h('div', { class: 'sub' }, '영 종 도 · 1 박 2 일'),
-  h('div', { class: 'meta' }, '2026. 12. 11.(금) ~ 12. 12.(토)', h('br'), `${CONFIG.PLACE_NAME} · ${CONFIG.PLACE_ROAD || CONFIG.PLACE_ADDRESS}`),
+  h('div', { class: 'meta' }, '2026. 12. 11.(금) ~ 12. 12.(토)', h('br'), `${CONFIG.PLACE_ROAD || CONFIG.PLACE_ADDRESS}`),
   h('div', { style: 'margin-top:34px' }, h('span', { class: 'stamp' }, ['外', '未', '泊', '知'].map((c) => h('span', {}, c)))),
 ));
 
@@ -379,7 +379,7 @@ add('open', '오늘의 시간표', () => {
 add('open', '우리 집 안내', () => h('div', { class: 'two' },
   h('div', {},
     h('div', { class: 'kicker' }, '오늘 밤 우리 집'),
-    h('div', { class: 'h1', style: 'font-size:96px' }, CONFIG.PLACE_NAME),
+    h('div', { class: 'h1', style: 'font-size:96px' }, '운서동 숙소'),
     h('div', { class: 'lead' }, CONFIG.PLACE_ROAD || CONFIG.PLACE_ADDRESS),
     CONFIG.PLACE_ROAD ? h('div', { class: 'note' }, `지번: ${CONFIG.PLACE_ADDRESS}`) : '',
     h('div', { class: 'note', style: 'margin-top:8px' }, '운서역에서 도보 약 10분 · 공항철도 일반열차'),
@@ -448,13 +448,13 @@ add('p1', '발표자 뽑기', () => {
 });
 
 // ===== 2교시 퀴즈 =====
-divider('p2', '2 교 시', '퀴 즈', '동의서에 답한 그대로!', '밸런스 게임 · 지목 투표 · 누구게? (사진 · 잠금화면 · 버킷리스트)');
+divider('p2', '2 교 시', '퀴 즈', '동의서에 답한 그대로!', '밸런스 게임 · 지목 투표 · 누구게? (사진 · 잠금화면 · 자랑 · 버킷리스트)');
 add('p2', '퀴즈 규칙', () => h('div', {},
   h('div', { class: 'h2' }, '채점 기준'),
   h('ul', { class: 'points' },
     h('li', {}, h('b', {}, `밸런스 게임 · 해 본 적 있다 ${OX.length}문항`), ' — “A(O)는 몇 명?” 가장 가깝게 맞힌 사람 1점'),
     h('li', {}, h('b', {}, '지목 투표 4문항'), ' — 1위를 맞힌 사람 1점'),
-    h('li', {}, h('b', {}, '누구게? (어린 시절 사진 · 잠금화면 · 버킷리스트)'), ' — 먼저 맞힌 사람 1점'),
+    h('li', {}, h('b', {}, '누구게? (어린 시절 사진 · 잠금화면 · 올해의 자랑 · 버킷리스트)'), ' — 먼저 맞힌 사람 1점'),
     h('li', {}, '개인 답은 공개되지 않아요. 인원수와 순위만!'),
     h('li', {}, '정답 공개 후 맞힌 사람 이름을 눌러 점수를 줘요'),
   ),
@@ -528,8 +528,10 @@ guessGame('photo', '이 아이는 누구?', '어린 시절 사진', () => D.phot
   (x) => h('div', { class: 'frame-img' }, h('img', { src: photoUrl(x.path), alt: '어린 시절 사진' })), '아직 올라온 어린 시절 사진이 없어요. 건너뛰어도 돼요!');
 guessGame('lock', '이 잠금화면은 누구?', '잠금화면', () => D.locks || [], (x) => x.path,
   (x) => h('div', { class: 'frame-img tall' }, h('img', { src: photoUrl(x.path), alt: '잠금화면 캡처' })), '아직 올라온 잠금화면이 없어요. 건너뛰어도 돼요!');
+guessGame('brag', '이 자랑은 누구?', '2026 올해의 자랑', () => D.brags || [], (x) => nameKey(x.name),
+  (x) => h('div', { class: 'bucket', 'data-label': '2026 올해의 자랑' }, x.brag), '아직 올해의 자랑이 없어요.');
 guessGame('bucket', '이 버킷리스트는 누구?', '버킷리스트', () => D.buckets || [], (x) => nameKey(x.name),
-  (x) => h('div', { class: 'bucket' }, x.bucket), '아직 버킷리스트가 없어요.');
+  (x) => h('div', { class: 'bucket', 'data-label': '2027 BUCKET LIST' }, x.bucket), '아직 버킷리스트가 없어요.');
 add('p2', '퀴즈 왕', () => {
   const tally = present().map((n) => ({ n, s: Object.values(S.scores).filter((a) => a.includes(nameKey(n))).length })).sort((a, b) => b.s - a.s || a.n.localeCompare(b.n, 'ko'));
   const best = tally.length ? tally[0].s : 0;
