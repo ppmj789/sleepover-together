@@ -12,6 +12,8 @@ export const OX = [
   { id: 'q5', kind: 'ox', group: '해 본 적 있다', text: '혼자 고깃집에 가 본 적 있다' },
   { id: 'q6', kind: 'ox', group: '해 본 적 있다', text: '연예인을 1m 안에서 본 적 있다' },
   { id: 'q7', kind: 'ox', group: '해 본 적 있다', text: '서울역에서 길 잃은 외국인에게 길을 알려 준 적 있다' },
+  { id: 'q8', kind: 'ox', group: '해 본 적 있다', text: '교통카드 찍었는데 개찰구가 안 열려서 몸으로 부딪혀 본 적 있다' },
+  { id: 'q9', kind: 'ox', group: '해 본 적 있다', text: '팀 단톡방에 개인 메시지를 잘못 보내 본 적 있다' },
 ];
 
 // 문항 한 줄 표시용 (A vs B 또는 문장)
