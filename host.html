@@ -23,6 +23,23 @@
   /* 잠금화면은 아래쪽 15%를 잘라서 보여 줌 (화면 하단에 적힌 이름·연락처 가리기) */
   .pic.lock { width: min(260px, 60vw); aspect-ratio: 591 / 1078; overflow: hidden; border-radius: 22px; }
   .pic.lock img { width: 100%; max-width: none; max-height: none; }
+  /* 맞힌 사람 체크 */
+  .who { margin-top: 18px; border-top: 1px dashed var(--ink); padding-top: 12px; }
+  .who .label { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  .chip { font-weight: 700; font-size: 15px; padding: 6px 12px; min-height: 38px; }
+  .chip.mark { background: var(--ink); color: var(--paper); }
+  .chip .pt { font-size: 12px; font-weight: 400; margin-left: 4px; opacity: .75; }
+  /* 점수판 */
+  .board { width: min(520px, 100%); margin: 0 auto; border-collapse: collapse; font-size: 18px; }
+  .board td { border-bottom: 1px solid #ccc; padding: 8px 10px; text-align: left; }
+  .board td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .board td.r { width: 1%; white-space: nowrap; color: var(--muted); }
+  .board tr.top td { font-size: 24px; font-weight: 800; }
+  .board tr.top td.r { color: var(--red); }
+  .board tr.top { background: #fff1f1; }
+  .tools { margin-top: 10px; font-size: 13px; }
+  .tools button { font-size: 13px; min-height: 34px; padding: 4px 12px; font-weight: 400; }
 </style>
 </head>
 <body>
@@ -46,6 +63,11 @@
       <button type="button" class="primary" id="reveal">정답 공개</button>
       <button type="button" id="next">다음</button>
     </div>
+    <div class="who" id="who">
+      <div class="label">맞힌 사람을 눌러 주세요 (한 번 누르면 1점, 다시 누르면 취소)</div>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="tools"><button type="button" id="toBoard">점수판 보기</button></div>
   </section>
   <div class="series">未知의 서재 · 未知의 영어 · <b>未知의 외박</b></div>
 </main>
@@ -63,6 +85,62 @@ const photoUrl = (path) => `${CONFIG.SUPABASE_URL}/storage/v1/object/public/mt-p
 // 제출 순서대로 나오지 않게 파일 이름으로 섞기 (새로고침해도 순서는 같음)
 const mix = (list) => [...list].sort((a, b) => a.path.localeCompare(b.path));
 
+// ---- 점수 (이 브라우저에 저장, 새로고침해도 유지) ----
+const STORE = 'mt_host_scores_v1';
+let scores = {};
+try { scores = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch { scores = {}; }
+const saveScores = () => { try { localStorage.setItem(STORE, JSON.stringify(scores)); } catch {} };
+let people = [];
+const keyOf = (s) => (s.type === 'photo' ? `${s.lock ? 'lock' : 'photo'}:${s.path}` : s.id);
+const total = (n) => Object.values(scores).filter((a) => a.includes(n)).length;
+
+function renderChips() {
+  const s = slides[i];
+  const box = $('chips');
+  box.replaceChildren();
+  if (s.type === 'score') return;
+  const k = keyOf(s);
+  for (const n of people) {
+    const on = (scores[k] || []).includes(n);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip' + (on ? ' mark' : '');
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.textContent = n;
+    const pt = document.createElement('span'); pt.className = 'pt'; pt.textContent = `${total(n)}점`;
+    b.append(pt);
+    b.addEventListener('click', () => {
+      const a = scores[k] || [];
+      scores[k] = on ? a.filter((x) => x !== n) : [...a, n];
+      saveScores();
+      renderChips();
+    });
+    box.append(b);
+  }
+}
+
+function renderBoard() {
+  const rows = people.map((n) => ({ n, s: total(n) })).sort((a, b) => b.s - a.s || a.n.localeCompare(b.n, 'ko'));
+  const table = document.createElement('table'); table.className = 'board';
+  let rank = 0, prev = null;
+  rows.forEach((r, idx) => {
+    if (r.s !== prev) { rank = idx + 1; prev = r.s; }
+    const tie = rows.filter((x) => x.s === r.s).length > 1;
+    const tr = document.createElement('tr');
+    if (rank <= 3 && r.s > 0) tr.className = 'top';
+    const c1 = document.createElement('td'); c1.className = 'r'; c1.textContent = `${tie ? '공동 ' : ''}${rank}등`;
+    const c2 = document.createElement('td'); c2.textContent = r.n;
+    const c3 = document.createElement('td'); c3.className = 'n'; c3.textContent = `${r.s}점`;
+    tr.append(c1, c2, c3);
+    table.append(tr);
+  });
+  const reset = document.createElement('button');
+  reset.type = 'button'; reset.textContent = '점수 전부 지우기';
+  reset.addEventListener('click', () => { if (confirm('지금까지 체크한 점수를 모두 지울까요? 되돌릴 수 없어요.')) { scores = {}; saveScores(); render(); } });
+  const tools = document.createElement('div'); tools.className = 'tools'; tools.append(reset);
+  $('answer').replaceChildren(table, tools);
+}
+
 function show(text, isErr = false) { const m = $('msg'); m.textContent = text; m.className = 'msg show' + (isErr ? ' err' : ''); }
 
 function render() {
@@ -70,7 +148,16 @@ function render() {
   shown = false;
   $('counter').textContent = `${i + 1} / ${slides.length} · 응답 ${data.total}명`;
   $('answer').replaceChildren();
-  if (s.type === 'photo') {
+  const isBoard = s.type === 'score';
+  $('who').hidden = isBoard;
+  $('reveal').hidden = isBoard;
+  $('toBoard').hidden = isBoard;
+  if (isBoard) {
+    $('kind').textContent = '점수판';
+    $('question').textContent = '최종 순위';
+    $('ask').textContent = '맞힌 문제 1개당 1점 · 1~3등 상품!';
+    renderBoard();
+  } else if (s.type === 'photo') {
     $('kind').textContent = s.lock ? '잠금화면' : '어린 시절 사진';
     $('question').textContent = s.lock ? '이 잠금화면은 누구?' : '이 사진은 누구?';
     const img = document.createElement('img');
@@ -88,6 +175,7 @@ function render() {
   $('reveal').disabled = false;
   $('prev').disabled = i === 0;
   $('next').disabled = i === slides.length - 1;
+  renderChips();
 }
 
 function reveal() {
@@ -113,12 +201,15 @@ function reveal() {
 }
 
 async function load() {
-  const [res, ph, lk] = await Promise.all([sb.rpc('mt_results'), sb.rpc('mt_photos'), sb.rpc('mt_locks')]);
+  const [res, ph, lk, bd] = await Promise.all([sb.rpc('mt_results'), sb.rpc('mt_photos'), sb.rpc('mt_locks'), sb.rpc('mt_board')]);
   if (res.error) { show('결과를 불러오지 못했어요. 새로고침해 주세요.', true); return; }
   data = res.data;
+  // 점수 받을 사람: 멤버 명단 + 동의서를 낸 사람 (중복 제거)
+  people = [...new Set([...(CONFIG.MEMBERS || []), ...((bd.data && bd.data.names) || [])].map((n) => n.trim()).filter(Boolean))];
   // 퀴즈 뒤에 어린 시절 사진 → 잠금화면 순서로 붙임 (불러오기 실패하면 퀴즈만)
   mix(ph.data || []).forEach((x) => slides.push({ type: 'photo', path: x.path, name: x.name }));
   mix(lk.data || []).forEach((x) => slides.push({ type: 'photo', lock: true, path: x.path, name: x.name }));
+  slides.push({ type: 'score' });
   $('msg').className = 'msg';
   $('stage').hidden = false;
   render();
@@ -126,6 +217,7 @@ async function load() {
 $('reveal').addEventListener('click', reveal);
 $('prev').addEventListener('click', () => { if (i > 0) { i -= 1; render(); } });
 $('next').addEventListener('click', () => { if (i < slides.length - 1) { i += 1; render(); } });
+$('toBoard').addEventListener('click', () => { i = slides.length - 1; render(); });
 
 load();
 </script>
