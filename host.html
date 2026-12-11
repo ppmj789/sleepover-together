@@ -20,8 +20,8 @@
   .rank li + li { font-size: 17px; font-weight: 700; color: #333; }
   .pic { margin: 10px auto 0; display: inline-block; border: 2px solid var(--ink, #111); background: #fff; }
   .pic img { display: block; max-width: min(640px, 90vw); max-height: 56vh; }
-  /* 잠금화면은 아래쪽 15%를 잘라서 보여 줌 (화면 하단에 적힌 이름·연락처 가리기) */
-  .pic.lock { width: min(260px, 60vw); aspect-ratio: 591 / 1078; overflow: hidden; border-radius: 22px; }
+  /* 잠금화면은 아래쪽 약 22%를 잘라서 보여 줌 (화면 하단에 적힌 이름·연락처 가리기) */
+  .pic.lock { width: min(260px, 60vw); aspect-ratio: 591 / 1000; overflow: hidden; border-radius: 22px; }
   .pic.lock img { width: 100%; max-width: none; max-height: none; }
   /* 맞힌 사람 체크 */
   .who { margin-top: 18px; border-top: 1px dashed var(--ink); padding-top: 12px; }
@@ -40,6 +40,26 @@
   .board tr.top { background: #fff1f1; }
   .tools { margin-top: 10px; font-size: 13px; }
   .tools button { font-size: 13px; min-height: 34px; padding: 4px 12px; font-weight: 400; }
+  .tools { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+  /* 전체화면: 종이를 화면 가득, 글씨는 크게 */
+  body.fs { background: var(--paper); }
+  body.fs .paper { max-width: none; min-height: 100vh; margin: 0; box-sizing: border-box; padding: 2vh 4vw; box-shadow: none; }
+  body.fs .slogan, body.fs .series { display: none; }
+  body.fs .stage { padding-top: 2vh; }
+  body.fs .kind { font-size: 20px; }
+  body.fs .counter { font-size: 16px; }
+  body.fs .question { font-size: clamp(32px, 4.4vw, 68px); max-width: 1400px; margin-left: auto; margin-right: auto; }
+  body.fs .ask { font-size: clamp(20px, 2vw, 30px); max-width: 1300px; margin: 0 auto; }
+  body.fs .big { font-size: clamp(96px, 13vw, 220px); }
+  body.fs .rank { font-size: 40px; }
+  body.fs .rank li + li { font-size: 30px; }
+  body.fs .pic img { max-width: 80vw; max-height: 50vh; }
+  body.fs .pic.lock { width: auto; height: 50vh; }
+  body.fs .pic.lock img { width: 100%; height: auto; max-width: none; max-height: none; }
+  body.fs .chip { font-size: 20px; padding: 8px 16px; }
+  body.fs .board { width: min(900px, 100%); font-size: 26px; }
+  body.fs .board tr.top td { font-size: 36px; }
+  body.fs .actions button { font-size: 20px; }
 </style>
 </head>
 <body>
@@ -67,7 +87,7 @@
       <div class="label">맞힌 사람을 눌러 주세요 (한 번 누르면 1점, 다시 누르면 취소)</div>
       <div class="chips" id="chips"></div>
     </div>
-    <div class="tools"><button type="button" id="toBoard">점수판 보기</button></div>
+    <div class="tools"><button type="button" id="fsBtn">전체화면</button><button type="button" id="toBoard">점수판 보기</button></div>
   </section>
   <div class="series">未知의 서재 · 未知의 영어 · <b>未知의 외박</b></div>
 </main>
@@ -79,7 +99,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 
 const $ = (id) => document.getElementById(id);
 const sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY);
-const slides = [...OX.map((q) => ({ type: 'ox', ...q })), ...VOTES.map((v) => ({ type: 'vote', ...v }))];
+const slides = [{ type: 'intro' }, ...OX.map((q) => ({ type: 'ox', ...q })), ...VOTES.map((v) => ({ type: 'vote', ...v }))];
 let data = null, i = 0, shown = false;
 const photoUrl = (path) => `${CONFIG.SUPABASE_URL}/storage/v1/object/public/mt-photos/${path}`;
 // 제출 순서대로 나오지 않게 파일 이름으로 섞기 (새로고침해도 순서는 같음)
@@ -149,10 +169,17 @@ function render() {
   $('counter').textContent = `${i + 1} / ${slides.length} · 응답 ${data.total}명`;
   $('answer').replaceChildren();
   const isBoard = s.type === 'score';
-  $('who').hidden = isBoard;
-  $('reveal').hidden = isBoard;
+  const plain = isBoard || s.type === 'intro';   // 문제가 아닌 화면: 정답 공개·점수 체크 없음
+  $('who').hidden = plain;
+  $('reveal').hidden = plain;
   $('toBoard').hidden = isBoard;
-  if (isBoard) {
+  if (s.type === 'intro') {
+    $('kind').textContent = '안녕하세요!';
+    $('question').textContent = '未知의 외박에 오신 것을 환영합니다';
+    $('ask').textContent = '밸런스 게임 → 해 본 적 있다 → 지목 투표 → 어린 시절 사진 · 잠금화면 순서로 진행해요. 맞힌 문제마다 1점, 1~3등에게는 선물이 있어요!';
+    const big = document.createElement('div'); big.className = 'big'; big.textContent = '어서 오세요';
+    $('answer').replaceChildren(big);
+  } else if (isBoard) {
     $('kind').textContent = '점수판';
     $('question').textContent = '최종 순위';
     $('ask').textContent = '맞힌 문제 1개당 1점 · 1~3등 상품!';
@@ -218,6 +245,29 @@ $('reveal').addEventListener('click', reveal);
 $('prev').addEventListener('click', () => { if (i > 0) { i -= 1; render(); } });
 $('next').addEventListener('click', () => { if (i < slides.length - 1) { i += 1; render(); } });
 $('toBoard').addEventListener('click', () => { i = slides.length - 1; render(); });
+
+// ---- 전체화면 · 키보드 (→/PageDown 다음, ←/PageUp 이전, Enter/Space 정답 공개, F 전체화면) ----
+const setFs = (on) => {
+  document.body.classList.toggle('fs', on);
+  $('fsBtn').textContent = on ? '전체화면 끝내기' : '전체화면';
+};
+const toggleFs = () => {
+  if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+  if (document.body.classList.contains('fs')) { setFs(false); return; }   // 브라우저 전체화면이 안 되는 기기에서 켠 '크게 보기' 끄기
+  const req = document.documentElement.requestFullscreen;
+  if (req) req.call(document.documentElement).catch(() => setFs(true));
+  else setFs(true);   // 아이폰처럼 전체화면을 지원하지 않으면 화면만 크게
+};
+document.addEventListener('fullscreenchange', () => setFs(!!document.fullscreenElement));
+$('fsBtn').addEventListener('click', toggleFs);
+document.addEventListener('keydown', (e) => {
+  if ($('stage').hidden || e.altKey || e.ctrlKey || e.metaKey) return;
+  const onButton = e.target && e.target.tagName === 'BUTTON';
+  if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); $('next').click(); }
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); $('prev').click(); }
+  else if ((e.key === 'Enter' || e.key === ' ') && !onButton) { e.preventDefault(); if (!$('reveal').hidden && !$('reveal').disabled) reveal(); }
+  else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); toggleFs(); }
+});
 
 load();
 </script>
