@@ -18,6 +18,11 @@
   .big { font-family: var(--display); font-weight: 700; color: var(--red); font-size: clamp(72px, 18vw, 128px); line-height: 1; }
   .rank { list-style: none; margin: 0; padding: 0; font-size: 22px; font-weight: 800; }
   .rank li + li { font-size: 17px; font-weight: 700; color: #333; }
+  .pic { margin: 10px auto 0; display: inline-block; border: 2px solid var(--ink, #111); background: #fff; }
+  .pic img { display: block; max-width: min(640px, 90vw); max-height: 56vh; }
+  /* 잠금화면은 아래쪽 15%를 잘라서 보여 줌 (화면 하단에 적힌 이름·연락처 가리기) */
+  .pic.lock { width: min(260px, 60vw); aspect-ratio: 591 / 1078; overflow: hidden; border-radius: 22px; }
+  .pic.lock img { width: 100%; max-width: none; max-height: none; }
 </style>
 </head>
 <body>
@@ -47,24 +52,39 @@
 
 <script type="module">
 import { CONFIG } from './config.js';
-import { OX, VOTES, qText, marks } from './questions.js';
+import { OX, VOTES, qText } from './questions.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
 const $ = (id) => document.getElementById(id);
 const sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY);
 const slides = [...OX.map((q) => ({ type: 'ox', ...q })), ...VOTES.map((v) => ({ type: 'vote', ...v }))];
 let data = null, i = 0, shown = false;
+const photoUrl = (path) => `${CONFIG.SUPABASE_URL}/storage/v1/object/public/mt-photos/${path}`;
+// 제출 순서대로 나오지 않게 파일 이름으로 섞기 (새로고침해도 순서는 같음)
+const mix = (list) => [...list].sort((a, b) => a.path.localeCompare(b.path));
 
 function show(text, isErr = false) { const m = $('msg'); m.textContent = text; m.className = 'msg show' + (isErr ? ' err' : ''); }
 
 function render() {
   const s = slides[i];
   shown = false;
-  $('kind').textContent = s.type === 'vote' ? '지목 투표' : s.kind === 'ab' ? '밸런스 게임 · 둘 중 하나' : '해 본 적 있다';
   $('counter').textContent = `${i + 1} / ${slides.length} · 응답 ${data.total}명`;
-  $('question').textContent = s.type === 'vote' ? s.text : qText(s);
-  $('ask').textContent = s.type === 'vote' ? '1등은 누구일까요?' : s.kind === 'ab' ? `${data.total}명 중에 A를 고른 사람은 몇 명일까요?` : `${data.total}명 중에 O라고 답한 사람은 몇 명일까요?`;
   $('answer').replaceChildren();
+  if (s.type === 'photo') {
+    $('kind').textContent = s.lock ? '잠금화면' : '어린 시절 사진';
+    $('question').textContent = s.lock ? '이 잠금화면은 누구?' : '이 사진은 누구?';
+    const img = document.createElement('img');
+    img.src = photoUrl(s.path);
+    img.alt = s.lock ? '잠금화면 캡처' : '어린 시절 사진';
+    const frame = document.createElement('div');
+    frame.className = s.lock ? 'pic lock' : 'pic';
+    frame.append(img);
+    $('ask').replaceChildren(frame);
+  } else {
+    $('kind').textContent = s.type === 'vote' ? '지목 투표' : s.kind === 'ab' ? '밸런스 게임 · 둘 중 하나' : '해 본 적 있다';
+    $('question').textContent = s.type === 'vote' ? s.text : qText(s);
+    $('ask').textContent = s.type === 'vote' ? '1등은 누구일까요?' : s.kind === 'ab' ? `${data.total}명 중에 A를 고른 사람은 몇 명일까요?` : `${data.total}명 중에 O라고 답한 사람은 몇 명일까요?`;
+  }
   $('reveal').disabled = false;
   $('prev').disabled = i === 0;
   $('next').disabled = i === slides.length - 1;
@@ -76,9 +96,11 @@ function reveal() {
   box.replaceChildren();
   if (s.type === 'ox') {
     const r = data.ox[s.id] || { o: 0, x: 0 };
-    const big = document.createElement('div'); big.className = 'big'; big.textContent = `${marks(s)[0]} ${r.o}명`;
-    const sub = document.createElement('div'); sub.textContent = `${marks(s)[0]} ${r.o} · ${marks(s)[1]} ${r.x}`;
-    box.append(big, sub);
+    const big = document.createElement('div'); big.className = 'big'; big.textContent = `${r.o}명`;
+    box.append(big);
+  } else if (s.type === 'photo') {
+    const big = document.createElement('div'); big.className = 'big'; big.textContent = s.name;
+    box.append(big);
   } else {
     const list = (data.votes[s.id] || []).slice(0, 3);
     const ol = document.createElement('ol'); ol.className = 'rank';
@@ -91,9 +113,12 @@ function reveal() {
 }
 
 async function load() {
-  const res = await sb.rpc('mt_results');
+  const [res, ph, lk] = await Promise.all([sb.rpc('mt_results'), sb.rpc('mt_photos'), sb.rpc('mt_locks')]);
   if (res.error) { show('결과를 불러오지 못했어요. 새로고침해 주세요.', true); return; }
   data = res.data;
+  // 퀴즈 뒤에 어린 시절 사진 → 잠금화면 순서로 붙임 (불러오기 실패하면 퀴즈만)
+  mix(ph.data || []).forEach((x) => slides.push({ type: 'photo', path: x.path, name: x.name }));
+  mix(lk.data || []).forEach((x) => slides.push({ type: 'photo', lock: true, path: x.path, name: x.name }));
   $('msg').className = 'msg';
   $('stage').hidden = false;
   render();
